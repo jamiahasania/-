@@ -1,0 +1,213 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --font-ui: "Anek Bangla", "Kalpurush", "Hind Siliguri", system-ui, -apple-system, sans-serif;
+    --font-print: "Kalpurush", "Anek Bangla", "Noto Serif Bengali", Georgia, serif;
+    --canvas: #f4f6f8;
+    --surface: #ffffff;
+    --border-subtle: #e2e8f0;
+    --brand-deep: #064e3b;
+    --brand-primary: #065f46;
+    --brand-hover: #047857;
+  }
+
+  html,
+  body {
+    font-family: var(--font-ui);
+    color: #0f172a;
+    background-color: var(--canvas);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+    line-height: 1.55;
+  }
+
+  input,
+  select,
+  textarea,
+  button,
+  table {
+    font-family: var(--font-ui);
+  }
+
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible {
+    outline: 2px solid #059669;
+    outline-offset: 2px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.bismillah-line {
+  letter-spacing: 0.02em;
+  font-family: "Amiri", "Traditional Arabic", "Kalpurush", Georgia, serif;
+}
+
+/* Dignified subtle geometric motif for executive balance & auth surfaces */
+.emerald-lattice-surface {
+  background-color: #064e3b;
+  background-image:
+    radial-gradient(circle at 88% 12%, rgba(16, 185, 129, 0.22) 0%, transparent 45%),
+    radial-gradient(circle at 12% 90%, rgba(217, 119, 6, 0.14) 0%, transparent 42%),
+    url("data:image/svg+xml,%3Csvg width='56' height='56' viewBox='0 0 56 56' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' stroke='%23a7f3d0' stroke-opacity='0.09' stroke-width='1'%3E%3Cpath d='M28 4l6.5 17.5L52 28l-17.5 6.5L28 52l-6.5-17.5L4 28l17.5-6.5z'/%3E%3Crect x='14' y='14' width='28' height='28' transform='rotate(45 28 28)'/%3E%3Ccircle cx='28' cy='28' r='4'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 100% 100%, 100% 100%, 56px 56px;
+}
+
+/* Quiet single-elevation ledger card */
+.ledger-card {
+  background-color: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 0.875rem;
+  box-shadow: 0 1px 2px 0 rgba(15, 23, 42, 0.03);
+}
+
+/* Subtle custom scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
+
+/* A4 Print Sheet Styles */
+.a4-sheet {
+  color: #0f172a;
+  box-sizing: border-box;
+  width: 210mm;
+  min-height: 297mm;
+  font-family: var(--font-print);
+  background: #ffffff;
+  flex-direction: column;
+  margin-left: auto;
+  margin-right: auto;
+  padding: 11mm 13mm 13mm;
+  display: flex;
+  position: relative;
+}
+
+.a4-sheet * {
+  font-family: var(--font-print);
+}
+
+.a4-sheet .bismillah-line {
+  font-family: "Amiri", "Traditional Arabic", "Kalpurush", Georgia, serif;
+}
+
+.a4-table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 12.5px;
+  line-height: 1.5;
+  font-family: var(--font-print);
+}
+
+.a4-table th,
+.a4-table td {
+  border: 1px solid #94a3b8;
+  padding: 6px 8px;
+}
+
+.a4-table thead th {
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+  font-weight: 700;
+  color: #064e3b !important;
+  background-color: #ecfdf5 !important;
+}
+
+.a4-table tbody tr:nth-child(2n) td {
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+  background-color: #fafcfb !important;
+}
+
+.a4-table tfoot td {
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+  font-weight: 700;
+  background-color: #f1f5f9 !important;
+}
+
+.a4-table-amber thead th {
+  color: #78350f !important;
+  background-color: #fffbeb !important;
+}
+
+.a4-table-blue thead th {
+  color: #1e3a8a !important;
+  background-color: #eff6ff !important;
+}
+
+@page {
+  size: A4 portrait;
+  margin: 0;
+}
+
+@media print {
+  html,
+  body {
+    font-family: var(--font-print) !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+    background: #ffffff !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  #print-root {
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    display: block !important;
+    position: static !important;
+  }
+
+  .a4-sheet {
+    page-break-after: always;
+    break-after: page;
+    width: 210mm !important;
+    min-height: 296mm !important;
+    box-shadow: none !important;
+    border: none !important;
+    border-radius: 0 !important;
+    margin: 0 !important;
+  }
+
+  .a4-sheet:last-child {
+    page-break-after: auto;
+    break-after: auto;
+  }
+}

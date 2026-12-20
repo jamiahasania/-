@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="জামিয়া হাসানিয়া মমতাজুল উলূম">
+  <rect width="512" height="512" rx="96" fill="#064e3b" />
+  <rect x="36" y="36" width="440" height="440" rx="72" fill="none" stroke="#a7f3d0" stroke-opacity="0.35" stroke-width="6" />
+  <!-- Stylized Mosque Dome & Crescent Arch -->
+  <path d="M256 108c18 28 66 56 84 96 10 22 10 42 10 58H162c0-16 0-36 10-58 18-40 66-68 84-96z" fill="#ecfdf5" />
+  <circle cx="256" cy="96" r="10" fill="#fbbf24" />
+  <path d="M138 268h236v116H138z" fill="#ecfdf5" rx="8" />
+  <path d="M222 384v-62c0-20 15-36 34-36s34 16 34 36v62z" fill="#064e3b" />
+  <rect x="166" y="302" width="32" height="44" rx="16" fill="#065f46" fill-opacity="0.45" />
+  <rect x="314" y="302" width="32" height="44" rx="16" fill="#065f46" fill-opacity="0.45" />
+  <rect x="116" y="384" width="280" height="20" rx="10" fill="#a7f3d0" />
+</svg>
