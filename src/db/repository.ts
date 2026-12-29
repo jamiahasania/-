@@ -276,12 +276,20 @@ export async function getPublicPortalSnapshot() {
 
     const syllabusArr = Array.isArray(rawPortal.syllabus)
       ? rawPortal.syllabus.filter(
-          (item) => item && typeof item === 'object' && (item as { published?: boolean }).published !== false,
+          (item) =>
+            item &&
+            typeof item === 'object' &&
+            (item as { publicVisible?: boolean; published?: boolean }).publicVisible !== false &&
+            (item as { publicVisible?: boolean; published?: boolean }).published !== false,
         )
       : [];
     const eventsArr = Array.isArray(rawPortal.events)
       ? rawPortal.events.filter(
-          (item) => item && typeof item === 'object' && (item as { published?: boolean }).published !== false,
+          (item) =>
+            item &&
+            typeof item === 'object' &&
+            (item as { publicVisible?: boolean; published?: boolean }).publicVisible !== false &&
+            (item as { publicVisible?: boolean; published?: boolean }).published !== false,
         )
       : [];
 
@@ -291,6 +299,7 @@ export async function getPublicPortalSnapshot() {
         institutionName: rawSettings.institutionName,
         shortName: rawSettings.shortName,
         logoUrl: rawSettings.logoUrl,
+        heroImageUrl: rawSettings.heroImageUrl,
         address: rawSettings.address,
         mobile: rawSettings.mobile,
         office: rawSettings.office,

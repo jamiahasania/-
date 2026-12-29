@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Award,
   BookOpen,
@@ -39,6 +39,8 @@ interface StudentManagementViewProps {
   settings: InstitutionSettings;
   portalState: MadrasahPortalState;
   canManage: boolean;
+  initialTab?: StudentTab;
+  openAdmissionNonce?: number;
   onUpdateStudents: (next: StudentRecord[]) => void;
   onUpdateAdmissions: (next: AdmissionApplication[]) => void;
   onUpdateBooks: (next: BookItem[]) => void;
@@ -100,13 +102,15 @@ export function StudentManagementView({
   settings,
   portalState,
   canManage,
+  initialTab,
+  openAdmissionNonce = 0,
   onUpdateStudents,
   onUpdateAdmissions,
   onUpdateBooks,
   onAddSmsLog,
   onNotify,
 }: StudentManagementViewProps) {
-  const [tab, setTab] = useState<StudentTab>('profiles');
+  const [tab, setTab] = useState<StudentTab>(initialTab || 'profiles');
   const [search, setSearch] = useState('');
   const [deptFilter, setDeptFilter] = useState('all');
   const [idTheme, setIdTheme] = useState<IdCardTheme>('emerald');
@@ -208,6 +212,16 @@ export function StudentManagementView({
     setStuForm(emptyStudentForm());
     setModalOpen(true);
   };
+
+  useEffect(() => {
+    if (!openAdmissionNonce) return;
+    setTab('admissions');
+    if (canManage) {
+      setEditingId(null);
+      setStuForm(emptyStudentForm());
+      setModalOpen(true);
+    }
+  }, [openAdmissionNonce, canManage]);
 
   const openEditStudent = (st: StudentRecord) => {
     setEditingId(st.id);
@@ -635,8 +649,20 @@ export function StudentManagementView({
         {/* TAB 2: ONLINE ADMISSIONS */}
         {tab === 'admissions' && (
           <div className="p-4 sm:p-5 space-y-4">
-            <div className="text-sm text-slate-600">
-              পাবলিক ওয়েবসাইট থেকে অভিভাবকদের পাঠানো অনলাইন ভর্তি আবেদনসমূহ এখানে জমা হয়। অনুমোদন করলে স্বয়ংক্রিয়ভাবে রোল নম্বর, <strong>ভর্তির রসিদ</strong> ও <strong>অভিভাবকের ভর্তি SMS বার্তা</strong> তৈরি হবে।
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 rounded-xl border border-emerald-200/80 bg-emerald-50/60 px-4 py-3.5">
+              <div className="text-sm text-slate-700 leading-relaxed">
+                পাবলিক ওয়েবসাইট থেকে অভিভাবকদের পাঠানো অনলাইন ভর্তি আবেদনসমূহ এখানে জমা হয়। অনুমোদন করলে স্বয়ংক্রিয়ভাবে রোল নম্বর, <strong>ভর্তির রসিদ</strong> ও <strong>অভিভাবকের ভর্তি SMS বার্তা</strong> তৈরি হবে।
+              </div>
+              {canManage && (
+                <button
+                  type="button"
+                  onClick={openNewStudent}
+                  className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-emerald-800 px-4 text-xs font-semibold text-white hover:bg-emerald-900 transition-colors cursor-pointer whitespace-nowrap shrink-0 self-start sm:self-auto"
+                >
+                  <UserPlus className="h-4 w-4" />
+                  <span>ভর্তি করতে ক্লিক করুন</span>
+                </button>
+              )}
             </div>
 
             {portalState.admissions.length === 0 ? (

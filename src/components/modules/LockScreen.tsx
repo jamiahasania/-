@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react';
 import {
   ArrowLeft,
+  Cloud,
   Eye,
   EyeOff,
   Landmark,
+  Loader2,
   Lock,
   LogIn,
   MapPin,
@@ -19,6 +21,9 @@ const LOCKOUT_SECONDS = 30;
 interface LockScreenProps {
   settings: InstitutionSettings;
   users: UserAccount[];
+  cloudSyncStatus?: 'disconnected' | 'connecting' | 'synced' | 'saving' | 'error' | 'pending_approval';
+  cloudError?: string;
+  onGoogleSignIn?: () => void;
   onUnlock: (user: UserAccount) => void;
   onBackToPublic?: () => void;
 }
@@ -26,6 +31,9 @@ interface LockScreenProps {
 export function LockScreen({
   settings,
   users,
+  cloudSyncStatus = 'disconnected',
+  cloudError = '',
+  onGoogleSignIn,
   onUnlock,
   onBackToPublic,
 }: LockScreenProps) {
@@ -168,11 +176,49 @@ export function LockScreen({
             </div>
             <h2 className="text-xl font-bold text-slate-900">অফিশিয়াল হিসাব ও প্রশাসন লগইন</h2>
             <p className="mt-1 text-sm text-slate-500">
-              ড্যাশবোর্ড, হিসাব লেজার ও অভ্যন্তরীণ ব্যবস্থাপনায় প্রবেশ করতে আপনার ইউজারনেম ও পাসওয়ার্ড দিন
+              সব ফোন ও কম্পিউটারে একই হিসাব ও গ্যালারি দেখতে Google অ্যাকাউন্ট দিয়ে লগইন করুন।
             </p>
           </div>
 
-          <form onSubmit={handleSubmit} className="mt-6 space-y-4">
+          {onGoogleSignIn && (
+            <div className="mt-5 space-y-2.5">
+              <button
+                type="button"
+                disabled={cloudSyncStatus === 'connecting'}
+                onClick={onGoogleSignIn}
+                className="w-full h-11 rounded-lg bg-emerald-800 px-4 text-sm font-semibold text-white hover:bg-emerald-900 transition-colors inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed shadow-xs"
+              >
+                {cloudSyncStatus === 'connecting' ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Cloud className="h-4 w-4" />
+                )}
+                <span>
+                  {cloudSyncStatus === 'connecting'
+                    ? 'Google অ্যাকাউন্ট যাচাই হচ্ছে...'
+                    : 'Google দিয়ে লগইন করুন (সব ডিভাইসের হিসাব)'}
+                </span>
+              </button>
+              <p className="text-[11.5px] leading-relaxed text-emerald-900/80 bg-emerald-50/70 border border-emerald-200/70 rounded-lg px-3 py-2">
+                অন্য ফোন বা কম্পিউটারে সব হিসাব ও গ্যালারির ছবি দেখতে একই Google অ্যাকাউন্ট ব্যবহার করুন।
+              </p>
+              {cloudError && (
+                <div className="rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs font-semibold text-amber-900">
+                  {cloudError}
+                </div>
+              )}
+
+              <div className="relative py-2 flex items-center">
+                <div className="flex-1 border-t border-slate-200" />
+                <span className="px-3 text-[11px] font-medium text-slate-400">
+                  অথবা শুধু এই ডিভাইসের লোকাল পাসওয়ার্ড
+                </span>
+                <div className="flex-1 border-t border-slate-200" />
+              </div>
+            </div>
+          )}
+
+          <form onSubmit={handleSubmit} className={onGoogleSignIn ? 'mt-2 space-y-4' : 'mt-6 space-y-4'}>
             {error && (
               <div className="rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-semibold text-rose-800">
                 {error}

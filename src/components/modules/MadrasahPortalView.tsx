@@ -1,17 +1,24 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
+  ArrowUpToLine,
   Award,
   BookOpen,
   BookOpenCheck,
   Building2,
   ChevronLeft,
   ChevronRight,
+  Cloud,
+  CloudOff,
+  Edit3,
   HeartHandshake,
   ImagePlus,
   LayoutDashboard,
+  Loader2,
   MapPin,
   Phone,
   Plus,
+  RotateCcw,
+  Star,
   Trash2,
   Upload,
   Users,
@@ -20,6 +27,7 @@ import {
 import { INSTITUTION } from '../../constants/institution';
 import {
   CAMPUS_HERO_IMAGE,
+  DEFAULT_GALLERY_ITEMS,
   DEPARTMENTS,
   GALLERY_CATEGORY_LABELS,
 } from '../../data/madrasahSeed';
@@ -37,6 +45,12 @@ interface MadrasahPortalViewProps {
   portalState: MadrasahPortalState;
   canManage: boolean;
   isPublicView?: boolean;
+  heroImageUrl?: string;
+  cloudConnected?: boolean;
+  cloudSyncStatus?: string;
+  onSetHeroImage?: (url: string) => void;
+  onConnectCloudGoogle?: () => void;
+  onPublishPortalNow?: () => void;
   onUpdateGallery: (next: GalleryItem[]) => void;
   onUpdateAchievements: (next: AchievementItem[]) => void;
   onNavigate: (page: NavPageId) => void;
@@ -94,6 +108,12 @@ export function MadrasahPortalView({
   portalState,
   canManage,
   isPublicView = false,
+  heroImageUrl,
+  cloudConnected = false,
+  cloudSyncStatus = 'disconnected',
+  onSetHeroImage,
+  onConnectCloudGoogle,
+  onPublishPortalNow,
   onUpdateGallery,
   onUpdateAchievements,
   onNavigate,
@@ -105,14 +125,17 @@ export function MadrasahPortalView({
   >('all');
   const [lightboxIdx, setLightboxIdx] = useState<number | null>(null);
   const [showPhotoModal, setShowPhotoModal] = useState(false);
+  const [editingPhotoId, setEditingPhotoId] = useState<string | null>(null);
   const [showAchievementModal, setShowAchievementModal] = useState(false);
 
-  // Add photo form
+  // Add / Edit photo form
   const [photoTitle, setPhotoTitle] = useState('');
   const [photoCaption, setPhotoCaption] = useState('');
   const [photoCategory, setPhotoCategory] = useState<GalleryCategory>('campus');
   const [photoUrl, setPhotoUrl] = useState('');
   const [photoDate, setPhotoDate] = useState(todayIso());
+
+  const activeHeroImage = heroImageUrl || settings.heroImageUrl || CAMPUS_HERO_IMAGE;
 
   // Add achievement form
   const [achYear, setAchYear] = useState(toBnDigits(new Date().getFullYear()));
@@ -178,7 +201,7 @@ export function MadrasahPortalView({
     reader.onload = () => {
       const img = new Image();
       img.onload = () => {
-        const maxW = 1200;
+        const maxW = 1000;
         const scale = img.width > maxW ? maxW / img.width : 1;
         const canvas = document.createElement('canvas');
         canvas.width = Math.round(img.width * scale);
@@ -186,7 +209,7 @@ export function MadrasahPortalView({
         const ctx = canvas.getContext('2d');
         if (ctx) {
           ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-          setPhotoUrl(canvas.toDataURL('image/jpeg', 0.82));
+          setPhotoUrl(canvas.toDataURL('image/jpeg', 0.78));
         }
       };
       if (typeof reader.result === 'string') {
@@ -196,10 +219,31 @@ export function MadrasahPortalView({
     reader.readAsDataURL(file);
   };
 
+  const openAddPhotoModal = () => {
+    setEditingPhotoId(null);
+    setPhotoTitle('');
+    setPhotoCaption('');
+    setPhotoCategory('campus');
+    setPhotoUrl('');
+    setPhotoDate(todayIso());
+    setShowPhotoModal(true);
+  };
+
+  const openEditPhotoModal = (item: GalleryItem) => {
+    setEditingPhotoId(item.id);
+    setPhotoTitle(item.title);
+    setPhotoCaption(item.caption);
+    setPhotoCategory(item.category);
+    setPhotoUrl(item.imageUrl);
+    setPhotoDate(item.date || todayIso());
+    setLightboxIdx(null);
+    setShowPhotoModal(true);
+  };
+
   const handleAddPhoto = (e: React.FormEvent) => {
     e.preventDefault();
     if (!canManage) {
-      onNotify('ছবি যুক্ত করার অনুমতি শুধুমাত্র অ্যাডমিনের রয়েছে।', 'error');
+      onNotify('ছবি যুক্ত বা পরিবর্তনের অনুমতি শুধুমাত্র অ্যাডমিনের রয়েছে।', 'error');
       return;
     }
     if (!photoTitle.trim() || !photoUrl.trim()) {
@@ -208,6 +252,32 @@ export function MadrasahPortalView({
     }
     if (!isSafeImageUrl(photoUrl)) {
       onNotify('শুধুমাত্র নিরাপদ http/https ছবির লিংক অথবা JPG/PNG/WebP ফাইল গ্রহণযোগ্য।', 'error');
+      return;
+    }
+    if (editingPhotoId) {
+      const updated = portalState.gallery.map((g) =>
+        g.id === editingPhotoId
+          ? {
+              ...g,
+              title: photoTitle.trim(),
+              caption: photoCaption.trim() || 'মাদ্রাসার কার্যক্রম ও প্রাঙ্গণের মুহূর্ত।',
+              category: photoCategory,
+              date: photoDate || todayIso(),
+              imageUrl: photoUrl.trim(),
+            }
+          : g,
+      );
+      onUpdateGallery(updated);
+      setEditingPhotoId(null);
+      setPhotoTitle('');
+      setPhotoCaption('');
+      setPhotoUrl('');
+      setShowPhotoModal(false);
+      onNotify(
+        cloudConnected
+          ? 'ছবিটি পরিবর্তন করা হয়েছে এবং সবার জন্য ক্লাউডে সেভ হচ্ছে।'
+          : 'ছবিটি পরিবর্তন করা হয়েছে (অন্য ইউজারদের দেখাতে ক্লাউড সিঙ্ক চালু করুন)।',
+      );
       return;
     }
     const newItem: GalleryItem = {
@@ -223,7 +293,32 @@ export function MadrasahPortalView({
     setPhotoCaption('');
     setPhotoUrl('');
     setShowPhotoModal(false);
-    onNotify('গ্যালারিতে নতুন ছবি যুক্ত করা হয়েছে।');
+    onNotify(
+      cloudConnected
+        ? 'গ্যালারিতে নতুন ছবি যুক্ত হয়েছে এবং সবার জন্য ক্লাউডে প্রকাশিত হচ্ছে।'
+        : 'গ্যালারিতে ছবি যুক্ত হয়েছে (অন্য ইউজারদের দেখাতে ক্লাউড সিঙ্ক চালু করুন)।',
+    );
+  };
+
+  const handleMovePhotoFirst = (id: string) => {
+    const target = portalState.gallery.find((g) => g.id === id);
+    if (!target) return;
+    const rest = portalState.gallery.filter((g) => g.id !== id);
+    onUpdateGallery([target, ...rest]);
+    onNotify('ছবিটি গ্যালারির সবার প্রথমে আনা হয়েছে।');
+  };
+
+  const handleRestoreDefaultGallery = () => {
+    onUpdateGallery(DEFAULT_GALLERY_ITEMS);
+    setSelectedCategory('all');
+    setLightboxIdx(null);
+    onNotify('ডিফল্ট ৬টি ক্যাম্পাস ছবি পুনরায় সেট করা হয়েছে।', 'info');
+  };
+
+  const handleSetHero = (url: string) => {
+    if (!onSetHeroImage) return;
+    onSetHeroImage(url);
+    onNotify('এই ছবিটি মূল কভার/ব্যানার ছবি হিসেবে সেট করা হয়েছে।');
   };
 
   const handleDeletePhoto = (id: string) => {
@@ -273,7 +368,7 @@ export function MadrasahPortalView({
       {/* Full-Width Campus Hero Showcase */}
       <section className="relative overflow-hidden rounded-2xl border border-emerald-900/20 bg-emerald-950 shadow-sm min-h-[340px] sm:min-h-[390px] flex items-end">
         <img
-          src={CAMPUS_HERO_IMAGE}
+          src={activeHeroImage}
           alt={instName}
           className="absolute inset-0 h-full w-full object-cover object-center"
         />
@@ -522,17 +617,82 @@ export function MadrasahPortalView({
               ছবিতে ক্লিক করলে বড় আকারে ও বিস্তারিত বিবরণসহ দেখা যাবে
             </p>
           </div>
-          {canManage && (
-            <button
-              type="button"
-              onClick={() => setShowPhotoModal(true)}
-              className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-emerald-800 px-3.5 text-xs font-semibold text-white hover:bg-emerald-900 transition-colors cursor-pointer whitespace-nowrap shrink-0 self-start md:self-auto"
-            >
-              <ImagePlus className="h-3.5 w-3.5" />
-              <span>নতুন ছবি যোগ করুন</span>
-            </button>
+          {canManage && !isPublicView && (
+            <div className="flex flex-wrap items-center gap-2 self-start md:self-auto">
+              <button
+                type="button"
+                onClick={handleRestoreDefaultGallery}
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                <span>ডিফল্ট গ্যালারি ফেরান</span>
+              </button>
+              <button
+                type="button"
+                onClick={openAddPhotoModal}
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-emerald-800 px-3.5 text-xs font-semibold text-white hover:bg-emerald-900 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              >
+                <ImagePlus className="h-3.5 w-3.5" />
+                <span>নতুন ছবি যোগ করুন</span>
+              </button>
+            </div>
           )}
         </div>
+
+        {/* Public Default Gallery Cloud Publish Banner */}
+        {canManage && !isPublicView && (
+          <div
+            className={`rounded-xl border px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-xs ${
+              cloudConnected
+                ? 'border-emerald-200 bg-emerald-50/80 text-emerald-950'
+                : 'border-amber-200 bg-amber-50/90 text-amber-950'
+            }`}
+          >
+            <div className="flex items-start sm:items-center gap-2 font-medium leading-relaxed">
+              {cloudConnected ? (
+                <Cloud className="h-4 w-4 text-emerald-700 shrink-0 mt-0.5 sm:mt-0" />
+              ) : (
+                <CloudOff className="h-4 w-4 text-amber-700 shrink-0 mt-0.5 sm:mt-0" />
+              )}
+              <span>
+                {cloudConnected
+                  ? '✓ এই গ্যালারির সব ছবি সবার জন্য ডিফল্ট হিসেবে ক্লাউডে প্রকাশিত — যেকোনো ফোন বা কম্পিউটার থেকে সবাই দেখতে পারবে।'
+                  : '⚠️ ছবিগুলো এখনো শুধু এই ডিভাইসেই আছে। অন্য সব ইউজারকে দেখাতে Google দিয়ে ক্লাউড সিঙ্ক চালু করুন।'}
+              </span>
+            </div>
+            {cloudConnected ? (
+              onPublishPortalNow && (
+                <button
+                  type="button"
+                  disabled={cloudSyncStatus === 'saving'}
+                  onClick={onPublishPortalNow}
+                  className="inline-flex h-8.5 items-center justify-center gap-1.5 rounded-lg bg-emerald-800 px-3.5 text-xs font-semibold text-white hover:bg-emerald-900 cursor-pointer disabled:opacity-60 whitespace-nowrap shrink-0 self-start sm:self-auto"
+                >
+                  {cloudSyncStatus === 'saving' ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Cloud className="h-3.5 w-3.5" />
+                  )}
+                  <span>এখনই প্রকাশ করুন</span>
+                </button>
+              )
+            ) : (
+              onConnectCloudGoogle && (
+                <button
+                  type="button"
+                  disabled={cloudSyncStatus === 'connecting'}
+                  onClick={onConnectCloudGoogle}
+                  className="inline-flex h-8.5 items-center justify-center gap-1.5 rounded-lg bg-amber-800 px-3.5 text-xs font-semibold text-white hover:bg-amber-900 cursor-pointer disabled:opacity-60 whitespace-nowrap shrink-0 self-start sm:self-auto"
+                >
+                  <Cloud className="h-3.5 w-3.5" />
+                  <span>
+                    {cloudSyncStatus === 'connecting' ? 'সংযোগ হচ্ছে...' : 'Google দিয়ে চালু করুন'}
+                  </span>
+                </button>
+              )
+            )}
+          </div>
+        )}
 
         {/* Category Filter Tabs */}
         <div className="flex flex-wrap items-center gap-2">
@@ -564,35 +724,92 @@ export function MadrasahPortalView({
           </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-            {filteredGallery.map((item, idx) => (
-              <figure
-                key={item.id}
-                onClick={() => setLightboxIdx(idx)}
-                className="ledger-card overflow-hidden group cursor-pointer flex flex-col transition-shadow hover:shadow-md"
-              >
-                <div className="aspect-[4/3] w-full overflow-hidden bg-slate-100">
-                  <img
-                    src={item.imageUrl}
-                    alt={item.title}
-                    loading="lazy"
-                    className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
-                  />
-                </div>
-                <figcaption className="p-4 flex-1 flex flex-col justify-between">
-                  <div>
-                    <div className="text-[11px] font-semibold text-emerald-800">
-                      {GALLERY_CATEGORY_LABELS[item.category]} · {item.date}
-                    </div>
-                    <h3 className="mt-1 text-sm sm:text-[15px] font-bold text-slate-900 leading-snug">
-                      {item.title}
-                    </h3>
-                    <p className="mt-1 text-xs text-slate-600 line-clamp-2 leading-relaxed">
-                      {item.caption}
-                    </p>
+            {filteredGallery.map((item, idx) => {
+              const isHero = activeHeroImage === item.imageUrl;
+              const isFirst = portalState.gallery[0]?.id === item.id;
+              return (
+                <figure
+                  key={item.id}
+                  onClick={() => setLightboxIdx(idx)}
+                  className="ledger-card overflow-hidden group cursor-pointer flex flex-col transition-shadow hover:shadow-md"
+                >
+                  <div className="relative aspect-[4/3] w-full overflow-hidden bg-slate-100">
+                    <img
+                      src={item.imageUrl}
+                      alt={item.title}
+                      loading="lazy"
+                      className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+                    />
+                    {isHero && canManage && !isPublicView && (
+                      <span className="absolute left-2.5 top-2.5 inline-flex items-center gap-1 rounded-md bg-emerald-900/90 px-2 py-0.5 text-[10.5px] font-semibold text-white shadow-xs">
+                        <Star className="h-3 w-3 fill-amber-300 text-amber-300" />
+                        <span>কভার ছবি</span>
+                      </span>
+                    )}
                   </div>
-                </figcaption>
-              </figure>
-            ))}
+                  <figcaption className="p-4 flex-1 flex flex-col justify-between gap-3">
+                    <div>
+                      <div className="text-[11px] font-semibold text-emerald-800">
+                        {GALLERY_CATEGORY_LABELS[item.category]} · {item.date}
+                      </div>
+                      <h3 className="mt-1 text-sm sm:text-[15px] font-bold text-slate-900 leading-snug">
+                        {item.title}
+                      </h3>
+                      <p className="mt-1 text-xs text-slate-600 line-clamp-2 leading-relaxed">
+                        {item.caption}
+                      </p>
+                    </div>
+                    {canManage && !isPublicView && (
+                      <div
+                        className="pt-2.5 border-t border-slate-100 flex flex-wrap items-center gap-1.5"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        {!isFirst && (
+                          <button
+                            type="button"
+                            onClick={() => handleMovePhotoFirst(item.id)}
+                            className="inline-flex h-7 items-center gap-1 rounded-md border border-slate-200 bg-slate-50 px-2 text-[11px] font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer"
+                          >
+                            <ArrowUpToLine className="h-3 w-3" />
+                            <span>প্রথমে নিন</span>
+                          </button>
+                        )}
+                        {onSetHeroImage && (
+                          <button
+                            type="button"
+                            onClick={() => handleSetHero(item.imageUrl)}
+                            className={`inline-flex h-7 items-center gap-1 rounded-md border px-2 text-[11px] font-semibold cursor-pointer ${
+                              isHero
+                                ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                                : 'border-slate-200 bg-white text-slate-700 hover:bg-amber-50 hover:border-amber-200 hover:text-amber-900'
+                            }`}
+                          >
+                            <Star className={`h-3 w-3 ${isHero ? 'fill-emerald-700' : ''}`} />
+                            <span>{isHero ? 'কভার সেট আছে' : 'কভার ছবি করুন'}</span>
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => openEditPhotoModal(item)}
+                          className="inline-flex h-7 items-center gap-1 rounded-md border border-slate-200 bg-white px-2 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+                        >
+                          <Edit3 className="h-3 w-3" />
+                          <span>সম্পাদনা</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeletePhoto(item.id)}
+                          className="inline-flex h-7 items-center gap-1 rounded-md border border-rose-200 bg-rose-50 px-2 text-[11px] font-semibold text-rose-700 hover:bg-rose-100 cursor-pointer"
+                        >
+                          <Trash2 className="h-3 w-3" />
+                          <span>মুছুন</span>
+                        </button>
+                      </div>
+                    )}
+                  </figcaption>
+                </figure>
+              );
+            })}
           </div>
         )}
       </section>
@@ -693,30 +910,55 @@ export function MadrasahPortalView({
                   {activeLightboxItem.caption}
                 </p>
               </div>
-              {canManage && (
-                <button
-                  type="button"
-                  onClick={() => handleDeletePhoto(activeLightboxItem.id)}
-                  className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-3 text-xs font-semibold text-rose-700 hover:bg-rose-100 cursor-pointer whitespace-nowrap shrink-0 self-start"
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                  <span>ছবি মুছুন</span>
-                </button>
+              {canManage && !isPublicView && (
+                <div className="flex flex-wrap items-center gap-2 shrink-0 self-start">
+                  {onSetHeroImage && (
+                    <button
+                      type="button"
+                      onClick={() => handleSetHero(activeLightboxItem.imageUrl)}
+                      className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-3 text-xs font-semibold text-amber-900 hover:bg-amber-100 cursor-pointer whitespace-nowrap shrink-0"
+                    >
+                      <Star className="h-3.5 w-3.5" />
+                      <span>কভার ছবি করুন</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => openEditPhotoModal(activeLightboxItem)}
+                    className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 text-xs font-semibold text-slate-800 hover:bg-slate-100 cursor-pointer whitespace-nowrap shrink-0"
+                  >
+                    <Edit3 className="h-3.5 w-3.5" />
+                    <span>সম্পাদনা</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDeletePhoto(activeLightboxItem.id)}
+                    className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-3 text-xs font-semibold text-rose-700 hover:bg-rose-100 cursor-pointer whitespace-nowrap shrink-0"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    <span>ছবি মুছুন</span>
+                  </button>
+                </div>
               )}
             </div>
           </div>
         </div>
       )}
 
-      {/* Add Photo Modal */}
+      {/* Add / Edit Photo Modal */}
       {showPhotoModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[1px] p-4">
           <div className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-6 shadow-xl max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between gap-3 pb-3 border-b border-slate-100">
-              <h3 className="text-base font-bold text-slate-900">গ্যালারিতে নতুন ছবি যোগ করুন</h3>
+              <h3 className="text-base font-bold text-slate-900">
+                {editingPhotoId ? 'গ্যালারির ছবি পরিবর্তন করুন' : 'গ্যালারিতে নতুন ছবি যোগ করুন'}
+              </h3>
               <button
                 type="button"
-                onClick={() => setShowPhotoModal(false)}
+                onClick={() => {
+                  setShowPhotoModal(false);
+                  setEditingPhotoId(null);
+                }}
                 className="h-8 w-8 rounded-lg flex items-center justify-center text-slate-500 hover:bg-slate-100 cursor-pointer"
               >
                 <X className="h-4 w-4" />
@@ -806,7 +1048,10 @@ export function MadrasahPortalView({
               <div className="flex items-center justify-end gap-2 pt-2">
                 <button
                   type="button"
-                  onClick={() => setShowPhotoModal(false)}
+                  onClick={() => {
+                    setShowPhotoModal(false);
+                    setEditingPhotoId(null);
+                  }}
                   className="h-10 rounded-lg border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
                 >
                   বাতিল
@@ -815,7 +1060,7 @@ export function MadrasahPortalView({
                   type="submit"
                   className="h-10 rounded-lg bg-emerald-800 px-4 text-sm font-semibold text-white hover:bg-emerald-900 cursor-pointer"
                 >
-                  সংরক্ষণ করুন
+                  {editingPhotoId ? 'পরিবর্তন সংরক্ষণ করুন' : 'সংরক্ষণ করুন'}
                 </button>
               </div>
             </form>

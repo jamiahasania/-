@@ -3,8 +3,11 @@ import {
   ArrowDownLeft,
   ArrowUpRight,
   ChevronDown,
+  Cloud,
+  CloudOff,
   History,
   Landmark,
+  Loader2,
   LogOut,
   Menu,
   Settings,
@@ -22,6 +25,8 @@ interface TopbarProps {
   canCreateIncome: boolean;
   canCreateExpense: boolean;
   isSupabaseMode: boolean;
+  cloudSyncStatus?: 'disconnected' | 'connecting' | 'synced' | 'saving' | 'error' | 'pending_approval';
+  onOpenCloudSync?: () => void;
   onOpenMobileMenu: () => void;
   onNavigate: (page: NavPageId) => void;
   onQuickAction: (type: 'income' | 'expense') => void;
@@ -34,6 +39,8 @@ export function Topbar({
   canCreateIncome,
   canCreateExpense,
   isSupabaseMode,
+  cloudSyncStatus,
+  onOpenCloudSync,
   onOpenMobileMenu,
   onNavigate,
   onQuickAction,
@@ -100,6 +107,44 @@ export function Topbar({
       </div>
 
       <div className="flex items-center gap-2 shrink-0">
+        {!isSupabaseMode && cloudSyncStatus && (
+          <button
+            type="button"
+            onClick={() => (onOpenCloudSync ? onOpenCloudSync() : onNavigate('backup'))}
+            title="ক্লাউড সিঙ্ক অবস্থা দেখুন"
+            className={`hidden sm:inline-flex h-8.5 items-center gap-1.5 rounded-lg border px-2.5 text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+              cloudSyncStatus === 'synced'
+                ? 'border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100'
+                : cloudSyncStatus === 'saving' || cloudSyncStatus === 'connecting'
+                  ? 'border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100'
+                  : cloudSyncStatus === 'error' || cloudSyncStatus === 'pending_approval'
+                    ? 'border-rose-200 bg-rose-50 text-rose-800 hover:bg-rose-100'
+                    : 'border-amber-300 bg-amber-50/90 text-amber-900 hover:bg-amber-100'
+            }`}
+          >
+            {cloudSyncStatus === 'synced' ? (
+              <>
+                <Cloud className="h-3.5 w-3.5" />
+                <span>ক্লাউডে সেভ আছে</span>
+              </>
+            ) : cloudSyncStatus === 'saving' || cloudSyncStatus === 'connecting' ? (
+              <>
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                <span>সেভ হচ্ছে...</span>
+              </>
+            ) : cloudSyncStatus === 'error' || cloudSyncStatus === 'pending_approval' ? (
+              <>
+                <CloudOff className="h-3.5 w-3.5" />
+                <span>সিঙ্ক হয়নি</span>
+              </>
+            ) : (
+              <>
+                <CloudOff className="h-3.5 w-3.5" />
+                <span>লোকাল মোড — ক্লাউড চালু করুন</span>
+              </>
+            )}
+          </button>
+        )}
         <PWAInstallButton compact />
         {canCreateIncome && (
           <button

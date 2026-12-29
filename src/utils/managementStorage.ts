@@ -20,11 +20,23 @@ export function normalizePortalState(
 ): MadrasahPortalState {
   const fallback = createDefaultPortalState();
   if (!parsed || typeof parsed !== 'object') return fallback;
+  const fallbackGalleryById = new Map(fallback.gallery.map((g) => [g.id, g.imageUrl]));
+  const normalizedGallery =
+    Array.isArray(parsed.gallery) && parsed.gallery.length > 0
+      ? parsed.gallery.map((item) => {
+          if (
+            item &&
+            typeof item.imageUrl === 'string' &&
+            item.imageUrl.startsWith('/assets/') &&
+            fallbackGalleryById.has(item.id)
+          ) {
+            return { ...item, imageUrl: fallbackGalleryById.get(item.id)! };
+          }
+          return item;
+        })
+      : fallback.gallery;
   return {
-    gallery:
-      Array.isArray(parsed.gallery) && parsed.gallery.length > 0
-        ? parsed.gallery
-        : fallback.gallery,
+    gallery: normalizedGallery,
     achievements:
       Array.isArray(parsed.achievements) && parsed.achievements.length > 0
         ? parsed.achievements

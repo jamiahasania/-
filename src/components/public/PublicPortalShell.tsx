@@ -269,9 +269,9 @@ export function PublicPortalShell({
             <div className="mt-7 flex flex-wrap items-center gap-5">
               <a
                 href="#public-admission"
-                className="inline-flex h-11 items-center gap-2 rounded-lg bg-emerald-900 px-6 text-[15px] font-semibold text-white hover:bg-emerald-950 transition-colors whitespace-nowrap shrink-0"
+                className="inline-flex h-11 items-center gap-2 rounded-lg bg-emerald-900 px-6 text-[15px] font-semibold text-white hover:bg-emerald-950 transition-colors whitespace-nowrap shrink-0 shadow-xs"
               >
-                <span>অনলাইন ভর্তি আবেদন</span>
+                <span>ভর্তি করতে ক্লিক করুন</span>
                 <ArrowRight className="h-4 w-4" />
               </a>
               <a
@@ -291,7 +291,7 @@ export function PublicPortalShell({
           <figure className="lg:col-span-6 flex flex-col">
             <div className="relative flex-1 min-h-[280px] sm:min-h-[360px] lg:min-h-[420px] overflow-hidden rounded-xl border border-stone-200 bg-stone-100">
               <img
-                src={CAMPUS_HERO_IMAGE}
+                src={settings.heroImageUrl || CAMPUS_HERO_IMAGE}
                 alt={instName}
                 referrerPolicy="no-referrer"
                 className="h-full w-full lg:h-full object-cover object-center"

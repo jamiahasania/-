@@ -151,6 +151,7 @@ export interface InstitutionSettings {
   institutionName?: string;
   shortName?: string;
   logoUrl?: string;
+  heroImageUrl?: string;
   address?: string;
   mobile?: string;
   office?: string;

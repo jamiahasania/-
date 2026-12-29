@@ -214,6 +214,7 @@ export default function App() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [incomeInitialTab, setIncomeInitialTab] = useState<'list' | 'entry'>('list');
   const [expenseInitialTab, setExpenseInitialTab] = useState<'list' | 'entry'>('list');
+  const [openAdmissionNonce, setOpenAdmissionNonce] = useState(0);
   const [incomeEditIdx, setIncomeEditIdx] = useState(-1);
   const [expenseEditIdx, setExpenseEditIdx] = useState(-1);
 
@@ -379,6 +380,17 @@ export default function App() {
     ],
   );
 
+  // Always keep latest refs synchronized so async auth callbacks never read stale closures
+  const latestPayloadRef = useRef<ReturnType<typeof buildCloudPayload>>(buildCloudPayload());
+  latestPayloadRef.current = buildCloudPayload();
+  const latestCountsRef = useRef(0);
+  latestCountsRef.current =
+    incomeData.length + expenseData.length + monthlyData.length + constructionData.length;
+  const explicitLockRef = useRef(
+    typeof window !== 'undefined' && sessionStorage.getItem('madrasah_locked') === '1',
+  );
+  const pendingAutoUnlockRef = useRef(false);
+
   // Helper to merge pending public online admissions without duplicates
   const mergePendingAdmissions = useCallback(
     (basePortal: MadrasahPortalState, incoming: unknown[]) => {
@@ -446,6 +458,13 @@ export default function App() {
       setCloudSyncStatus('connecting');
       setCloudError('');
       try {
+        // Wait briefly for IndexedDB portal hydration so initial cloud check never sees stale empty state
+        let waitedMs = 0;
+        while (!portalHydratedRef.current && waitedMs < 1500) {
+          await new Promise((r) => window.setTimeout(r, 50));
+          waitedMs += 50;
+        }
+
         const resp = await authFetch('/api/cloud/state');
         const json = (await resp.json().catch(() => ({}))) as {
           error?: string;
@@ -471,42 +490,71 @@ export default function App() {
         if (!resp.ok) {
           setCloudRole(json.role || json.user?.role || 'viewer');
           cloudReadyToPushRef.current = false;
+          pendingAutoUnlockRef.current = false;
           setCloudSyncStatus(resp.status === 403 ? 'pending_approval' : 'error');
-          setCloudError(json.error || 'ক্লাউড তথ্য লোড করা যায়নি।');
+          setCloudError(
+            json.error ||
+              (resp.status === 403
+                ? 'এই Google অ্যাকাউন্টটি এখনো অ্যাডমিন কর্তৃক অনুমোদিত নয়।'
+                : 'ক্লাউড তথ্য লোড করা যায়নি।'),
+          );
           return;
         }
 
         const role = json.user?.role || 'viewer';
         setCloudRole(role);
 
+        const canAutoUnlock =
+          Boolean(json.canWrite) ||
+          role === 'super_admin' ||
+          role === 'admin' ||
+          role === 'accountant';
+        const completeAutoUnlock = (toastMsg: string) => {
+          if (pendingAutoUnlockRef.current || (canAutoUnlock && !explicitLockRef.current)) {
+            explicitLockRef.current = false;
+            pendingAutoUnlockRef.current = false;
+            sessionStorage.removeItem('madrasah_locked');
+            sessionStorage.setItem('madrasah_unlocked', '1');
+            setIsLocked(false);
+            setShowLoginGate(false);
+            showToast(toastMsg);
+          }
+        };
+
+        const freshPayload = latestPayloadRef.current;
+
         if (!json.workspace) {
           cloudReadyToPushRef.current = true;
           if (allowInitialPush) {
             const mergedPortal = mergePendingAdmissions(
-              portalState,
+              freshPayload.portalState,
               json.pendingAdmissions || [],
             );
-            if (mergedPortal !== portalState) {
+            if (mergedPortal !== freshPayload.portalState) {
               cloudSuppressNextPushRef.current = true;
               setPortalState(mergedPortal);
             }
             const ok = await pushAllToCloud('প্রথমবারের পূর্ণাঙ্গ ক্লাউড ব্যাকআপ', {
-              ...buildCloudPayload(),
+              ...freshPayload,
               portalState: mergedPortal,
             });
-            if (ok) showToast('আপনার সকল তথ্য স্থায়ীভাবে ক্লাউডে সংরক্ষিত হয়েছে।');
+            if (ok) {
+              completeAutoUnlock(
+                'Google ক্লাউড চালু হয়েছে — আপনার সব হিসাব ও ছবি এখন সব ডিভাইসে পাওয়া যাবে।',
+              );
+              if (!pendingAutoUnlockRef.current && explicitLockRef.current) {
+                showToast('আপনার সকল তথ্য স্থায়ীভাবে ক্লাউডে সংরক্ষিত হয়েছে।');
+              }
+            }
           } else {
             setCloudSyncStatus('synced');
+            completeAutoUnlock('Google ক্লাউড অ্যাকাউন্টে লগইন সম্পন্ন হয়েছে।');
           }
           return;
         }
 
         const ws = json.workspace;
-        const localTotal =
-          incomeData.length +
-          expenseData.length +
-          monthlyData.length +
-          constructionData.length;
+        const localTotal = latestCountsRef.current;
         const cloudTotal =
           (Array.isArray(ws.incomeData) ? ws.incomeData.length : 0) +
           (Array.isArray(ws.expenseData) ? ws.expenseData.length : 0) +
@@ -516,19 +564,21 @@ export default function App() {
         // If connecting for the first time and cloud is empty while local has records, push local up safely
         if (allowInitialPush && cloudTotal === 0 && localTotal > 0) {
           const mergedPortal = mergePendingAdmissions(
-            portalState,
+            freshPayload.portalState,
             json.pendingAdmissions || [],
           );
-          if (mergedPortal !== portalState) {
+          if (mergedPortal !== freshPayload.portalState) {
             cloudSuppressNextPushRef.current = true;
             setPortalState(mergedPortal);
           }
           cloudReadyToPushRef.current = true;
           await pushAllToCloud('লোকাল হিসাব ও ক্যাম্পাস তথ্য ক্লাউডে স্থানান্তর', {
-            ...buildCloudPayload(),
+            ...freshPayload,
             portalState: mergedPortal,
           });
-          showToast('আপনার সব লোকাল তথ্য ক্লাউডে নিরাপদে সংরক্ষিত হয়েছে।');
+          completeAutoUnlock(
+            'আপনার সব লোকাল হিসাব ও ছবি ক্লাউডে স্থানান্তর হয়েছে — এখন অন্য ডিভাইসেও দেখা যাবে।',
+          );
           return;
         }
 
@@ -561,27 +611,22 @@ export default function App() {
           );
           setPortalState(mergedPortal);
           portalHydratedRef.current = true;
+          void savePortalStateAsync(mergedPortal);
         }
         if (typeof ws.revision === 'number') setCloudRevision(ws.revision);
         if (typeof ws.updatedAt === 'string') setCloudLastSavedAt(ws.updatedAt);
         cloudReadyToPushRef.current = Boolean(json.canWrite);
         setCloudSyncStatus('synced');
+        completeAutoUnlock(
+          'সফলভাবে লগইন হয়েছে — আপনার সব হিসাব ও গ্যালারি ক্লাউড থেকে লোড হয়েছে।',
+        );
       } catch {
+        pendingAutoUnlockRef.current = false;
         setCloudSyncStatus('error');
         setCloudError('ক্লাউড সংযোগে সমস্যা হয়েছে।');
       }
     },
-    [
-      buildCloudPayload,
-      constructionData.length,
-      expenseData.length,
-      incomeData.length,
-      mergePendingAdmissions,
-      monthlyData.length,
-      portalState,
-      pushAllToCloud,
-      showToast,
-    ],
+    [mergePendingAdmissions, pushAllToCloud, showToast],
   );
 
   // Listen to Firebase Auth state for Cloud SQL sync
@@ -618,6 +663,7 @@ export default function App() {
             institutionName: pubSettings.institutionName || prev.institutionName,
             shortName: pubSettings.shortName || prev.shortName,
             logoUrl: pubSettings.logoUrl || prev.logoUrl,
+            heroImageUrl: pubSettings.heroImageUrl || prev.heroImageUrl,
             address: pubSettings.address || prev.address,
             mobile: pubSettings.mobile || prev.mobile,
             office: pubSettings.office || prev.office,
@@ -694,9 +740,12 @@ export default function App() {
   const handleConnectCloudGoogle = async () => {
     setCloudSyncStatus('connecting');
     setCloudError('');
+    explicitLockRef.current = false;
+    pendingAutoUnlockRef.current = true;
     try {
       await signInWithGoogle();
     } catch (err) {
+      pendingAutoUnlockRef.current = false;
       setCloudSyncStatus('error');
       setCloudError(
         err instanceof Error && err.message.includes('popup-closed')
@@ -963,17 +1012,26 @@ export default function App() {
 
   const activeProfile: UserProfile = useMemo(() => {
     if (isSupabaseMode && cloudProfile) return cloudProfile;
-    const role = normalizeRole(localActiveUser.role);
+    const baseRole = normalizeRole(localActiveUser.role);
+    const role = !isSupabaseMode && cloudUser && cloudRole ? normalizeRole(cloudRole) : baseRole;
     const perms =
       role === 'super_admin'
         ? { ...FULL_PERMISSIONS }
-        : localActiveUser.permissions
-          ? { ...getDefaultPermissionsForRole(role), ...localActiveUser.permissions }
-          : getDefaultPermissionsForRole(role);
+        : !isSupabaseMode && cloudUser && cloudRole
+          ? getDefaultPermissionsForRole(role)
+          : localActiveUser.permissions
+            ? { ...getDefaultPermissionsForRole(role), ...localActiveUser.permissions }
+            : getDefaultPermissionsForRole(role);
     return {
-      id: localActiveUser.id,
-      email: localActiveUser.username,
-      fullName: localActiveUser.fullName,
+      id: !isSupabaseMode && cloudUser ? cloudUser.uid : localActiveUser.id,
+      email:
+        !isSupabaseMode && cloudUser && cloudUser.email
+          ? cloudUser.email
+          : localActiveUser.username,
+      fullName:
+        !isSupabaseMode && cloudUser && cloudUser.displayName
+          ? cloudUser.displayName
+          : localActiveUser.fullName,
       phone: localActiveUser.phone || '',
       role,
       isApproved: true,
@@ -981,7 +1039,7 @@ export default function App() {
       permissions: perms,
       createdAt: localActiveUser.createdAt,
     };
-  }, [isSupabaseMode, cloudProfile, localActiveUser]);
+  }, [isSupabaseMode, cloudProfile, localActiveUser, cloudUser, cloudRole]);
 
   const effectiveProfiles: UserProfile[] = useMemo(() => {
     if (isSupabaseMode) return cloudProfiles;
@@ -1130,6 +1188,8 @@ export default function App() {
       setShowLoginGate(false);
       return;
     }
+    explicitLockRef.current = true;
+    pendingAutoUnlockRef.current = false;
     sessionStorage.removeItem('madrasah_unlocked');
     sessionStorage.setItem('madrasah_locked', '1');
     setIsLocked(true);
@@ -1138,6 +1198,8 @@ export default function App() {
   };
 
   const handleUnlockApp = (user: UserAccount) => {
+    explicitLockRef.current = false;
+    pendingAutoUnlockRef.current = false;
     sessionStorage.removeItem('madrasah_locked');
     sessionStorage.setItem('madrasah_unlocked', '1');
     sessionStorage.setItem('madrasah_active_user_id', user.id);
@@ -2633,6 +2695,9 @@ export default function App() {
       <LockScreen
         settings={settings}
         users={users}
+        cloudSyncStatus={cloudSyncStatus}
+        cloudError={cloudError}
+        onGoogleSignIn={handleConnectCloudGoogle}
         onUnlock={handleUnlockApp}
         onBackToPublic={() => setShowLoginGate(false)}
       />
@@ -2663,6 +2728,8 @@ export default function App() {
             canCreateIncome={canCreateIncome}
             canCreateExpense={canCreateExpense}
             isSupabaseMode={isSupabaseMode}
+            cloudSyncStatus={cloudSyncStatus}
+            onOpenCloudSync={() => navigateTo('backup')}
             onOpenMobileMenu={() => setMobileMenuOpen(true)}
             onNavigate={navigateTo}
             onQuickAction={handleQuickEntry}
@@ -2678,9 +2745,9 @@ export default function App() {
           />
 
           {!isSupabaseMode && !cloudUser && (
-            <div className="no-print border-b border-emerald-200 bg-emerald-50/70 px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-emerald-950">
-              <span className="font-medium">
-                সব তথ্য স্থায়ীভাবে ক্লাউডে সংরক্ষণ ও সব ডিভাইসে সিঙ্ক চালু করতে আপনার Google অ্যাকাউন্ট দিয়ে একবার যুক্ত করুন।
+            <div className="no-print border-b border-amber-300 bg-amber-50/90 px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-950">
+              <span className="font-medium leading-relaxed">
+                ⚠️ আপনার হিসাব এখনো শুধু এই ডিভাইসেই আছে। অন্য ফোন বা কম্পিউটারে সব হিসাব ও গ্যালারি দেখতে একবার Google দিয়ে চালু করুন।
               </span>
               <button
                 type="button"
@@ -2699,6 +2766,22 @@ export default function App() {
                 settings={settings}
                 portalState={portalState}
                 canManage={callerIsSuperAdmin || activeProfile.role === 'admin'}
+                heroImageUrl={settings.heroImageUrl}
+                cloudConnected={Boolean(cloudUser) && cloudReadyToPushRef.current}
+                cloudSyncStatus={cloudSyncStatus}
+                onSetHeroImage={(url) =>
+                  setSettings((prev) => ({ ...prev, heroImageUrl: url }))
+                }
+                onConnectCloudGoogle={handleConnectCloudGoogle}
+                onPublishPortalNow={() => {
+                  void pushAllToCloud('গ্যালারি ও পাবলিক পোর্টাল প্রকাশ').then((ok) => {
+                    if (ok) {
+                      showToast('সব ছবি ও তথ্য সবার জন্য ক্লাউডে প্রকাশিত হয়েছে।');
+                    } else {
+                      showToast('প্রকাশ করতে সমস্যা হয়েছে। আবার চেষ্টা করুন।', 'error');
+                    }
+                  });
+                }}
                 onUpdateGallery={(gallery) =>
                   setPortalState((prev) => ({ ...prev, gallery }))
                 }
@@ -2715,6 +2798,7 @@ export default function App() {
                 settings={settings}
                 portalState={portalState}
                 canManage={callerIsSuperAdmin || activeProfile.role === 'admin'}
+                openAdmissionNonce={openAdmissionNonce}
                 onUpdateStudents={(students) =>
                   setPortalState((prev) => ({ ...prev, students }))
                 }
@@ -2846,10 +2930,18 @@ export default function App() {
                 monthlyData={monthlyData}
                 constructionData={constructionData}
                 settings={settings}
+                pendingAdmissionsCount={
+                  portalState.admissions.filter((a) => a.status === 'অপেক্ষমান').length
+                }
+                studentCount={portalState.students.filter((s) => s.status === 'সক্রিয়').length}
                 canCreateIncome={canCreateIncome}
                 canCreateExpense={canCreateExpense}
                 canLoadDemo={canCreateIncome && canCreateExpense}
                 onNavigate={navigateTo}
+                onOpenAdmission={() => {
+                  setOpenAdmissionNonce((n) => n + 1);
+                  navigateTo('students');
+                }}
                 onQuickEntry={handleQuickEntry}
                 onLoadDemo={handleLoadDemo}
               />
