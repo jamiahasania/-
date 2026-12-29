@@ -4,6 +4,7 @@ import {
   CloudUpload,
   DatabaseBackup,
   Download,
+  Mail,
   RotateCcw,
   Sparkles,
   Trash2,
@@ -49,6 +50,7 @@ interface BackupViewProps {
   migrating: boolean;
   onMigrateLocalToCloud: () => void;
   onExportFullBackup: () => void;
+  onEmailBackup?: () => void;
   onImportFullBackup: (file: File) => void;
   onExportConstructionBackup: () => void;
   onImportConstructionBackup: (file: File) => void;
@@ -71,6 +73,7 @@ export function BackupView({
   migrating,
   onMigrateLocalToCloud,
   onExportFullBackup,
+  onEmailBackup,
   onImportFullBackup,
   onExportConstructionBackup,
   onImportConstructionBackup,
@@ -267,14 +270,26 @@ export function BackupView({
 
           <div className="flex flex-wrap gap-2.5 pt-2">
             {canExport && (
-              <button
-                type="button"
-                onClick={onExportFullBackup}
-                className="inline-flex h-10 items-center gap-2 rounded-lg bg-blue-700 px-4 text-sm font-semibold text-white hover:bg-blue-800 transition-colors cursor-pointer"
-              >
-                <Download className="h-4 w-4" />
-                <span>পূর্ণাঙ্গ ব্যাকআপ ডাউনলোড</span>
-              </button>
+              <>
+                <button
+                  type="button"
+                  onClick={onExportFullBackup}
+                  className="inline-flex h-10 items-center gap-2 rounded-lg bg-emerald-800 px-4 text-sm font-semibold text-white hover:bg-emerald-900 transition-all active:scale-[0.98] cursor-pointer"
+                >
+                  <Download className="h-4 w-4" />
+                  <span>পূর্ণাঙ্গ ব্যাকআপ ডাউনলোড</span>
+                </button>
+                {onEmailBackup && (
+                  <button
+                    type="button"
+                    onClick={onEmailBackup}
+                    className="inline-flex h-10 items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-4 text-sm font-semibold text-emerald-900 hover:bg-emerald-100 transition-colors cursor-pointer"
+                  >
+                    <Mail className="h-4 w-4" />
+                    <span>জিমেইলে ব্যাকআপ পাঠান</span>
+                  </button>
+                )}
+              </>
             )}
             {allowRestore && (
               <>

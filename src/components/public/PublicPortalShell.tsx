@@ -333,6 +333,56 @@ export function PublicPortalShell({
           </div>
         </section>
 
+        {/* Admission Advertisement Banner (ভর্তি বিজ্ঞাপন) */}
+        <section className="emerald-lattice-surface rounded-2xl p-6 sm:p-9 lg:p-10 text-white shadow-sm">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+            <div className="lg:col-span-8 space-y-3">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs sm:text-sm font-semibold text-emerald-200">
+                <span className="bismillah-line">بِسْمِ اللهِ الرَّحْمٰنِ الرَّحِيْمِ</span>
+                <span aria-hidden="true">·</span>
+                <span>ভর্তি বিজ্ঞাপন · শিক্ষাবর্ষ ২০২৫</span>
+              </div>
+              <h2 className="text-2xl sm:text-3xl font-bold leading-snug text-white text-balance">
+                নূরানী, হিফজুল কুরআন ও কিতাব বিভাগে নতুন শিক্ষার্থী ভর্তি চলছে
+              </h2>
+              <p className="text-sm sm:text-[15px] text-emerald-100/90 leading-relaxed max-w-2xl">
+                অভিজ্ঞ উস্তাদদের তত্ত্বাবধানে সহিহ তিলাওয়াত, সুন্নাহভিত্তিক আদব ও মানসম্মত দ্বীনি শিক্ষার জন্য আজই আপনার সন্তানের অনলাইন ভর্তি আবেদন সম্পন্ন করুন।
+              </p>
+
+              <div className="pt-3 grid grid-cols-1 sm:grid-cols-3 gap-4 border-t border-white/15 text-xs sm:text-sm">
+                <div>
+                  <div className="text-emerald-200/80 text-xs">ভর্তির বিভাগ</div>
+                  <div className="font-semibold text-white mt-0.5">নূরানী · হিফজ · কিতাব</div>
+                </div>
+                <div className="sm:border-l sm:border-white/15 sm:pl-4">
+                  <div className="text-emerald-200/80 text-xs">আবাসন সুবিধা</div>
+                  <div className="font-semibold text-white mt-0.5">আবাসিক · অনাবাসিক · এতিম/লিল্লাহ</div>
+                </div>
+                <div className="sm:border-l sm:border-white/15 sm:pl-4">
+                  <div className="text-emerald-200/80 text-xs">ভর্তি তথ্য ও যোগাযোগ</div>
+                  <div className="font-semibold text-white mt-0.5 tabular-nums">{instMobile}</div>
+                </div>
+              </div>
+            </div>
+
+            <div className="lg:col-span-4 flex flex-col sm:flex-row lg:flex-col items-stretch sm:items-center lg:items-end justify-center gap-3">
+              <a
+                href="#public-admission"
+                className="inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-white px-7 text-[15px] font-bold text-emerald-950 hover:bg-emerald-50 transition-all duration-200 active:scale-[0.98] whitespace-nowrap shadow-sm"
+              >
+                <span>ভর্তি করতে ক্লিক করুন</span>
+                <ArrowRight className="h-4 w-4 text-emerald-800" />
+              </a>
+              <a
+                href="#public-syllabus"
+                className="inline-flex h-10 items-center justify-center text-sm font-semibold text-emerald-100 hover:text-white underline underline-offset-4 transition-colors whitespace-nowrap"
+              >
+                সিলেবাস ও ইভেন্ট দেখুন
+              </a>
+            </div>
+          </div>
+        </section>
+
         {/* Academic Departments — Editorial Numbering */}
         <section id="public-departments" className="space-y-6 scroll-mt-24">
           <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-2 border-b border-stone-200 pb-3">

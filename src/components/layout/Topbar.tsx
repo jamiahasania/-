@@ -125,7 +125,7 @@ export function Topbar({
             {cloudSyncStatus === 'synced' ? (
               <>
                 <Cloud className="h-3.5 w-3.5" />
-                <span>ক্লাউডে সেভ আছে</span>
+                <span>জিমেইলে সেভ আছে</span>
               </>
             ) : cloudSyncStatus === 'saving' || cloudSyncStatus === 'connecting' ? (
               <>
@@ -140,7 +140,7 @@ export function Topbar({
             ) : (
               <>
                 <CloudOff className="h-3.5 w-3.5" />
-                <span>লোকাল মোড — ক্লাউড চালু করুন</span>
+                <span>জিমেইলে সেভ চালু করুন</span>
               </>
             )}
           </button>

@@ -43,43 +43,35 @@ interface NavGroup {
 
 export const SIDEBAR_GROUPS: NavGroup[] = [
   {
-    title: 'প্রতিষ্ঠান ও একাডেমিক',
+    title: 'প্রধান ও হিসাব',
     items: [
-      { id: 'portal', label: 'পরিচিতি, গ্যালারি ও সাফল্য', icon: Images, accent: 'emerald' },
-      { id: 'students', label: 'স্টুডেন্ট ম্যানেজমেন্ট', icon: GraduationCap, accent: 'emerald' },
-      { id: 'staff', label: 'টিচার ও স্টাফ', icon: UserCheck },
-      { id: 'routine', label: 'ক্লাস রুটিন ও প্রক্সি', icon: CalendarDays },
-      { id: 'academics', label: 'সিলেবাস ও পাঠ পরিকল্পনা', icon: BookOpenCheck },
-      { id: 'attendance', label: 'উপস্থিতি (Attendance)', icon: Fingerprint },
-      { id: 'campus', label: 'নোটিশ ও দ্রুত তালিকা', icon: Users },
-    ],
-  },
-  {
-    title: 'হিসাব পরিচালনা',
-    items: [
-      { id: 'dashboard', label: 'ড্যাশবোর্ড', icon: LayoutDashboard },
+      { id: 'dashboard', label: 'ড্যাশবোর্ড', icon: LayoutDashboard, accent: 'emerald' },
       { id: 'income', label: 'আয় ব্যবস্থাপনা', icon: ArrowDownLeft, accent: 'emerald' },
       { id: 'expense', label: 'ব্যয় ব্যবস্থাপনা', icon: ArrowUpRight },
       { id: 'monthly', label: 'মাসিক হিসাব', icon: CalendarClock },
-    ],
-  },
-  {
-    title: 'তহবিল ও খাত',
-    items: [
       { id: 'construction', label: 'নির্মাণ হিসাব', icon: Building2, accent: 'amber' },
-      { id: 'sectors', label: 'আয়-ব্যয়ের খাত', icon: FolderCog },
-    ],
-  },
-  {
-    title: 'রিপোর্ট ও দলিলাদি',
-    items: [
       { id: 'reports', label: 'রিপোর্ট ও লেজার', icon: FileSpreadsheet },
       { id: 'vouchers', label: 'রশিদ ও ভাউচার', icon: ReceiptText },
     ],
   },
   {
-    title: 'প্রশাসন ও সিস্টেম',
+    title: 'মাদ্রাসা ও একাডেমিক',
     items: [
+      { id: 'students', label: 'শিক্ষার্থী ও ভর্তি', icon: GraduationCap, accent: 'emerald' },
+      { id: 'staff', label: 'টিচার ও স্টাফ', icon: UserCheck },
+      { id: 'routine', label: 'ক্লাস রুটিন ও প্রক্সি', icon: CalendarDays },
+      { id: 'academics', label: 'সিলেবাস ও পাঠ পরিকল্পনা', icon: BookOpenCheck },
+      { id: 'attendance', label: 'উপস্থিতি (Attendance)', icon: Fingerprint },
+      { id: 'portal', label: 'গ্যালারি ও সাফল্য', icon: Images },
+      { id: 'campus', label: 'নোটিশ ও দ্রুত তালিকা', icon: Users },
+    ],
+  },
+  {
+    title: 'সিস্টেম ও ব্যাকআপ',
+    items: [
+      { id: 'sectors', label: 'আয়-ব্যয়ের খাত', icon: FolderCog },
+      { id: 'backup', label: 'ক্লাউড ও জিমেইল সেভ', icon: DatabaseBackup, accent: 'emerald' },
+      { id: 'settings', label: 'প্রতিষ্ঠান সেটিংস', icon: Settings },
       {
         id: 'super-admin',
         label: 'সুপার অ্যাডমিন প্যানেল',
@@ -105,34 +97,32 @@ export const SIDEBAR_GROUPS: NavGroup[] = [
         icon: Users,
         roles: ['super_admin'],
       },
-      { id: 'backup', label: 'ব্যাকআপ ও রিস্টোর', icon: DatabaseBackup },
-      { id: 'settings', label: 'সেটিংস', icon: Settings },
     ],
   },
 ];
 
 export const PAGE_TITLES: Record<NavPageId, { title: string; group: string }> = {
-  portal: { title: 'পরিচিতি, গ্যালারি ও সাফল্য', group: 'প্রতিষ্ঠান ও একাডেমিক' },
-  students: { title: 'স্টুডেন্ট ম্যানেজমেন্ট', group: 'প্রতিষ্ঠান ও একাডেমিক' },
-  staff: { title: 'টিচার ও স্টাফ ম্যানেজমেন্ট', group: 'প্রতিষ্ঠান ও একাডেমিক' },
-  routine: { title: 'ক্লাস রুটিন ও প্রক্সি', group: 'প্রতিষ্ঠান ও একাডেমিক' },
-  academics: { title: 'সিলেবাস ও পাঠ পরিকল্পনা', group: 'প্রতিষ্ঠান ও একাডেমিক' },
-  attendance: { title: 'উপস্থিতি (Attendance)', group: 'প্রতিষ্ঠান ও একাডেমিক' },
-  campus: { title: 'নোটিশ ও দ্রুত তালিকা', group: 'প্রতিষ্ঠান ও একাডেমিক' },
-  dashboard: { title: 'ড্যাশবোর্ড', group: 'হিসাব পরিচালনা' },
-  income: { title: 'আয় ব্যবস্থাপনা', group: 'হিসাব পরিচালনা' },
-  expense: { title: 'ব্যয় ব্যবস্থাপনা', group: 'হিসাব পরিচালনা' },
-  monthly: { title: 'মাসিক হিসাব', group: 'হিসাব পরিচালনা' },
-  construction: { title: 'নির্মাণ হিসাব', group: 'তহবিল ও খাত' },
-  sectors: { title: 'আয়-ব্যয়ের খাত', group: 'তহবিল ও খাত' },
-  reports: { title: 'রিপোর্ট ও লেজার', group: 'রিপোর্ট ও দলিলাদি' },
-  vouchers: { title: 'রশিদ ও ভাউচার', group: 'রিপোর্ট ও দলিলাদি' },
-  'super-admin': { title: 'সুপার অ্যাডমিন কন্ট্রোল প্যানেল', group: 'প্রশাসন ও সিস্টেম' },
-  migration: { title: 'ডেটা মাইগ্রেশন', group: 'প্রশাসন ও সিস্টেম' },
-  audit: { title: 'অডিট লগ', group: 'প্রশাসন ও সিস্টেম' },
-  users: { title: 'ব্যবহারকারী ব্যবস্থাপনা', group: 'প্রশাসন ও সিস্টেম' },
-  backup: { title: 'ব্যাকআপ ও রিস্টোর', group: 'প্রশাসন ও সিস্টেম' },
-  settings: { title: 'সেটিংস', group: 'প্রশাসন ও সিস্টেম' },
+  dashboard: { title: 'ড্যাশবোর্ড', group: 'প্রধান ও হিসাব' },
+  income: { title: 'আয় ব্যবস্থাপনা', group: 'প্রধান ও হিসাব' },
+  expense: { title: 'ব্যয় ব্যবস্থাপনা', group: 'প্রধান ও হিসাব' },
+  monthly: { title: 'মাসিক হিসাব', group: 'প্রধান ও হিসাব' },
+  construction: { title: 'নির্মাণ হিসাব', group: 'প্রধান ও হিসাব' },
+  reports: { title: 'রিপোর্ট ও লেজার', group: 'প্রধান ও হিসাব' },
+  vouchers: { title: 'রশিদ ও ভাউচার', group: 'প্রধান ও হিসাব' },
+  students: { title: 'শিক্ষার্থী ও ভর্তি ব্যবস্থাপনা', group: 'মাদ্রাসা ও একাডেমিক' },
+  staff: { title: 'টিচার ও স্টাফ ম্যানেজমেন্ট', group: 'মাদ্রাসা ও একাডেমিক' },
+  routine: { title: 'ক্লাস রুটিন ও প্রক্সি', group: 'মাদ্রাসা ও একাডেমিক' },
+  academics: { title: 'সিলেবাস ও পাঠ পরিকল্পনা', group: 'মাদ্রাসা ও একাডেমিক' },
+  attendance: { title: 'উপস্থিতি (Attendance)', group: 'মাদ্রাসা ও একাডেমিক' },
+  portal: { title: 'গ্যালারি ও সাফল্য', group: 'মাদ্রাসা ও একাডেমিক' },
+  campus: { title: 'নোটিশ ও দ্রুত তালিকা', group: 'মাদ্রাসা ও একাডেমিক' },
+  sectors: { title: 'আয়-ব্যয়ের খাত', group: 'সিস্টেম ও ব্যাকআপ' },
+  backup: { title: 'ক্লাউড ও জিমেইল সেভ', group: 'সিস্টেম ও ব্যাকআপ' },
+  settings: { title: 'প্রতিষ্ঠান সেটিংস', group: 'সিস্টেম ও ব্যাকআপ' },
+  'super-admin': { title: 'সুপার অ্যাডমিন কন্ট্রোল প্যানেল', group: 'সিস্টেম ও ব্যাকআপ' },
+  migration: { title: 'ডেটা মাইগ্রেশন', group: 'সিস্টেম ও ব্যাকআপ' },
+  audit: { title: 'অডিট লগ', group: 'সিস্টেম ও ব্যাকআপ' },
+  users: { title: 'ব্যবহারকারী ব্যবস্থাপনা', group: 'সিস্টেম ও ব্যাকআপ' },
 };
 
 interface SidebarProps {

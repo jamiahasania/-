@@ -5,8 +5,8 @@ import {
   ArrowUpRight,
   Building2,
   CalendarRange,
+  Cloud,
   FileSpreadsheet,
-  GraduationCap,
   Images,
   Megaphone,
   Plus,
@@ -497,91 +497,115 @@ export function DashboardView({
         </div>
       </div>
 
-      {/* Professional Admission Action & Quick Navigation Hub */}
+      {/* Executive Admission Advertisement & Quick Services Hub */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
-        {/* Highlighted Admission Form Card */}
-        <div className="lg:col-span-5 rounded-2xl border border-emerald-200/90 bg-gradient-to-br from-emerald-50/90 via-white to-emerald-50/40 p-5 shadow-xs flex flex-col sm:flex-row lg:flex-col xl:flex-row sm:items-center lg:items-start xl:items-center justify-between gap-4">
-          <div className="flex items-start gap-3.5 min-w-0">
-            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-800 text-white shadow-xs">
-              <UserPlus className="h-5 w-5" />
-            </span>
-            <div className="min-w-0">
-              <h2 className="text-[15px] font-bold text-slate-900 leading-snug">
-                নতুন শিক্ষার্থী ভর্তি ফরম
-              </h2>
-              <p className="mt-0.5 text-xs text-slate-600 leading-relaxed tabular-nums">
-                {pendingAdmissionsCount > 0
-                  ? `অপেক্ষমাণ অনলাইন আবেদন: ${toBnDigits(pendingAdmissionsCount)} টি · তালিকাভুক্ত: ${toBnDigits(studentCount)} জন`
-                  : `সরাসরি ভর্তি ও অনলাইন আবেদন পরিচালনা · মোট শিক্ষার্থী: ${toBnDigits(studentCount)} জন`}
-              </p>
+        {/* Highlighted Admission Advertisement Banner */}
+        <div className="lg:col-span-6 emerald-lattice-surface rounded-2xl p-6 text-white shadow-sm flex flex-col justify-between gap-5">
+          <div className="space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[11.5px] font-semibold text-emerald-200">
+              <span>ভর্তি বিজ্ঞাপন · শিক্ষাবর্ষ ২০২৫</span>
+              {pendingAdmissionsCount > 0 ? (
+                <span className="tabular-nums text-amber-200">
+                  অপেক্ষমাণ আবেদন: {toBnDigits(pendingAdmissionsCount)} টি
+                </span>
+              ) : (
+                <span className="tabular-nums text-emerald-100/85">
+                  মোট শিক্ষার্থী: {toBnDigits(studentCount)} জন
+                </span>
+              )}
             </div>
+            <h2 className="text-lg sm:text-xl font-bold leading-snug text-white">
+              নূরানী, হিফজুল কুরআন ও কিতাব বিভাগে ভর্তি চলছে
+            </h2>
+            <p className="text-xs sm:text-[13px] text-emerald-100/85 leading-relaxed">
+              আবাসিক, অনাবাসিক ও এতিম/লিল্লাহ শিক্ষার্থীদের সরাসরি ভর্তি ফরম পূরণ, রসিদ প্রিন্ট ও অনলাইন আবেদন অনুমোদন করুন।
+            </p>
           </div>
-          <button
-            type="button"
-            onClick={() => (onOpenAdmission ? onOpenAdmission() : onNavigate('students'))}
-            className="inline-flex h-10.5 items-center justify-center gap-2 rounded-lg bg-emerald-800 px-5 text-sm font-semibold text-white hover:bg-emerald-900 transition-colors cursor-pointer whitespace-nowrap shrink-0 shadow-xs w-full sm:w-auto lg:w-full xl:w-auto"
-          >
-            <span>ভর্তি করতে ক্লিক করুন</span>
-            <ArrowRight className="h-4 w-4" />
-          </button>
+
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-white/15">
+            <button
+              type="button"
+              onClick={() => (onOpenAdmission ? onOpenAdmission() : onNavigate('students'))}
+              className="inline-flex h-10.5 items-center justify-center gap-2 rounded-lg bg-white px-5 text-sm font-bold text-emerald-950 hover:bg-emerald-50 transition-all duration-200 active:scale-[0.98] cursor-pointer whitespace-nowrap shrink-0 shadow-sm"
+            >
+              <UserPlus className="h-4 w-4 text-emerald-800" />
+              <span>ভর্তি করতে ক্লিক করুন</span>
+              <ArrowRight className="h-4 w-4 text-emerald-800" />
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigate('students')}
+              className="text-xs font-semibold text-emerald-100 hover:text-white underline underline-offset-4 transition-colors cursor-pointer whitespace-nowrap"
+            >
+              সকল আবেদন দেখুন
+            </button>
+          </div>
         </div>
 
-        {/* Clean Uniform Quick Services Grid */}
-        <div className="lg:col-span-7 ledger-card p-5 flex flex-col justify-center">
-          <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wide mb-3">
-            দ্রুত সেবা ও নেভিগেশন
+        {/* Clean Uniform 2x2 Quick Services Grid */}
+        <div className="lg:col-span-6 ledger-card p-5 sm:p-6 flex flex-col justify-between gap-3.5">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <h2 className="text-base font-bold text-slate-900">দ্রুত সেবা ও নেভিগেশন</h2>
+              <p className="text-xs text-slate-500 mt-0.5">প্রয়োজনীয় বিভাগসমূহে এক ক্লিকে প্রবেশ করুন</p>
+            </div>
           </div>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+
+          <div className="grid grid-cols-2 gap-3 flex-1">
             <button
               type="button"
               onClick={() => onNavigate('reports')}
-              className="flex items-center gap-2.5 rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-3 text-left hover:border-emerald-300 hover:bg-emerald-50/60 transition-colors cursor-pointer group"
+              className="flex items-center gap-3 rounded-xl border border-slate-200/90 bg-slate-50/70 px-3.5 py-3 text-left hover:border-emerald-300 hover:bg-emerald-50/60 hover:-translate-y-0.5 transition-all duration-150 cursor-pointer group"
             >
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white border border-slate-200/80 text-emerald-800 group-hover:border-emerald-200">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white border border-slate-200 text-emerald-800 group-hover:border-emerald-200 shadow-2xs">
                 <FileSpreadsheet className="h-4 w-4" />
               </span>
-              <span className="text-xs font-semibold text-slate-800 leading-tight">
-                আর্থিক রিপোর্ট
-              </span>
+              <div className="min-w-0">
+                <div className="text-xs sm:text-[13px] font-bold text-slate-900 truncate">আর্থিক রিপোর্ট</div>
+                <div className="text-[11px] text-slate-500 truncate">লেজার ও প্রিন্ট</div>
+              </div>
             </button>
 
             <button
               type="button"
               onClick={() => onNavigate('construction')}
-              className="flex items-center gap-2.5 rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-3 text-left hover:border-amber-300 hover:bg-amber-50/60 transition-colors cursor-pointer group"
+              className="flex items-center gap-3 rounded-xl border border-slate-200/90 bg-slate-50/70 px-3.5 py-3 text-left hover:border-amber-300 hover:bg-amber-50/60 hover:-translate-y-0.5 transition-all duration-150 cursor-pointer group"
             >
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white border border-slate-200/80 text-amber-700 group-hover:border-amber-200">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white border border-slate-200 text-amber-700 group-hover:border-amber-200 shadow-2xs">
                 <Building2 className="h-4 w-4" />
               </span>
-              <span className="text-xs font-semibold text-slate-800 leading-tight">
-                নির্মাণ হিসাব
-              </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => onNavigate('students')}
-              className="flex items-center gap-2.5 rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-3 text-left hover:border-emerald-300 hover:bg-emerald-50/60 transition-colors cursor-pointer group"
-            >
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white border border-slate-200/80 text-emerald-800 group-hover:border-emerald-200">
-                <GraduationCap className="h-4 w-4" />
-              </span>
-              <span className="text-xs font-semibold text-slate-800 leading-tight">
-                শিক্ষার্থী তালিকা
-              </span>
+              <div className="min-w-0">
+                <div className="text-xs sm:text-[13px] font-bold text-slate-900 truncate">নির্মাণ হিসাব</div>
+                <div className="text-[11px] text-slate-500 truncate">পৃথক তহবিল</div>
+              </div>
             </button>
 
             <button
               type="button"
               onClick={() => onNavigate('portal')}
-              className="flex items-center gap-2.5 rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-3 text-left hover:border-emerald-300 hover:bg-emerald-50/60 transition-colors cursor-pointer group"
+              className="flex items-center gap-3 rounded-xl border border-slate-200/90 bg-slate-50/70 px-3.5 py-3 text-left hover:border-emerald-300 hover:bg-emerald-50/60 hover:-translate-y-0.5 transition-all duration-150 cursor-pointer group"
             >
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white border border-slate-200/80 text-emerald-800 group-hover:border-emerald-200">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white border border-slate-200 text-emerald-800 group-hover:border-emerald-200 shadow-2xs">
                 <Images className="h-4 w-4" />
               </span>
-              <span className="text-xs font-semibold text-slate-800 leading-tight">
-                গ্যালারি ও সাফল্য
+              <div className="min-w-0">
+                <div className="text-xs sm:text-[13px] font-bold text-slate-900 truncate">গ্যালারি ও সাফল্য</div>
+                <div className="text-[11px] text-slate-500 truncate">ছবি পরিবর্তন</div>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onNavigate('backup')}
+              className="flex items-center gap-3 rounded-xl border border-slate-200/90 bg-slate-50/70 px-3.5 py-3 text-left hover:border-emerald-300 hover:bg-emerald-50/60 hover:-translate-y-0.5 transition-all duration-150 cursor-pointer group"
+            >
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white border border-slate-200 text-emerald-800 group-hover:border-emerald-200 shadow-2xs">
+                <Cloud className="h-4 w-4" />
               </span>
+              <div className="min-w-0">
+                <div className="text-xs sm:text-[13px] font-bold text-slate-900 truncate">ক্লাউড ও ব্যাকআপ</div>
+                <div className="text-[11px] text-slate-500 truncate">জিমেইল সিঙ্ক</div>
+              </div>
             </button>
           </div>
         </div>

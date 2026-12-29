@@ -195,12 +195,12 @@ export function LockScreen({
                 )}
                 <span>
                   {cloudSyncStatus === 'connecting'
-                    ? 'Google অ্যাকাউন্ট যাচাই হচ্ছে...'
-                    : 'Google দিয়ে লগইন করুন (সব ডিভাইসের হিসাব)'}
+                    ? 'জিমেইল অ্যাকাউন্ট যাচাই হচ্ছে...'
+                    : 'Google / জিমেইল দিয়ে লগইন করুন'}
                 </span>
               </button>
               <p className="text-[11.5px] leading-relaxed text-emerald-900/80 bg-emerald-50/70 border border-emerald-200/70 rounded-lg px-3 py-2">
-                অন্য ফোন বা কম্পিউটারে সব হিসাব ও গ্যালারির ছবি দেখতে একই Google অ্যাকাউন্ট ব্যবহার করুন।
+                সব ফোন ও কম্পিউটারে একই হিসাব ও গ্যালারির ছবি দেখতে এবং জিমেইলে স্থায়ীভাবে সেভ রাখতে একই Google অ্যাকাউন্ট ব্যবহার করুন।
               </p>
               {cloudError && (
                 <div className="rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs font-semibold text-amber-900">

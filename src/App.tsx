@@ -2745,17 +2745,17 @@ export default function App() {
           />
 
           {!isSupabaseMode && !cloudUser && (
-            <div className="no-print border-b border-amber-300 bg-amber-50/90 px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-950">
+            <div className="no-print border-b border-emerald-200/90 bg-emerald-50/80 px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-emerald-950">
               <span className="font-medium leading-relaxed">
-                ⚠️ আপনার হিসাব এখনো শুধু এই ডিভাইসেই আছে। অন্য ফোন বা কম্পিউটারে সব হিসাব ও গ্যালারি দেখতে একবার Google দিয়ে চালু করুন।
+                আপনার সব হিসাব ও ছবি স্থায়ীভাবে জিমেইল অ্যাকাউন্টে জমা রাখতে একবার যুক্ত করুন — অন্য যেকোনো ফোন/কম্পিউটার থেকে দেখা যাবে।
               </span>
               <button
                 type="button"
                 disabled={cloudSyncStatus === 'connecting'}
                 onClick={handleConnectCloudGoogle}
-                className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-emerald-800 px-3 text-xs font-semibold text-white hover:bg-emerald-900 cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0"
+                className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-emerald-800 px-3.5 text-xs font-semibold text-white hover:bg-emerald-900 cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0 transition-all active:scale-[0.98]"
               >
-                {cloudSyncStatus === 'connecting' ? 'সংযোগ হচ্ছে...' : 'Google দিয়ে চালু করুন'}
+                {cloudSyncStatus === 'connecting' ? 'সংযোগ হচ্ছে...' : 'জিমেইল দিয়ে চালু করুন'}
               </button>
             </div>
           )}
@@ -3193,6 +3193,22 @@ export default function App() {
                         showToast('ক্লাউড থেকে সর্বশেষ তথ্য আনা হয়েছে।', 'info');
                       });
                     }}
+                    onEmailBackup={() => {
+                      handleExportFullBackup();
+                      const targetEmail = cloudUser?.email || 'jamiahasania2018@gmail.com';
+                      const subject = encodeURIComponent(
+                        `মাদ্রাসা হিসাব ও ক্যাম্পাস ব্যাকআপ (${todayIso()})`,
+                      );
+                      const body = encodeURIComponent(
+                        `আসসালামু আলাইকুম,\n\n${settings.institutionName || 'জামিয়া হাসানিয়া কওমী মাদ্রাসা ও এতিমখানা'}-এর পূর্ণাঙ্গ ব্যাকআপ ফাইলটি এই ডিভাইসে ডাউনলোড হয়েছে।\n\n• আয় এন্ট্রি: ${incomeData.length} টি\n• ব্যয় এন্ট্রি: ${expenseData.length} টি\n• মাসিক হিসাব: ${monthlyData.length} টি\n• নির্মাণ তহবিল: ${constructionData.length} টি\n• শিক্ষার্থী: ${portalState.students.length} জন\n• গ্যালারি ছবি: ${portalState.gallery.length} টি\n\nনিরাপদ কপি রাখার জন্য ডাউনলোডকৃত JSON ফাইলটি এই ইমেইলে অ্যাটাচ করে নিজের জিমেইলে পাঠিয়ে দিন।`,
+                      );
+                      const link = document.createElement('a');
+                      link.href = `mailto:${targetEmail}?subject=${subject}&body=${body}`;
+                      link.click();
+                      showToast(
+                        'ব্যাকআপ ফাইল ডাউনলোড হয়েছে — জিমেইল খুলে ফাইলটি সংযুক্ত (Attach) করে নিজেকে পাঠিয়ে রাখুন।',
+                      );
+                    }}
                     onDisconnect={() => void handleDisconnectCloud()}
                   />
                 }
@@ -3204,6 +3220,22 @@ export default function App() {
                 migrating={migrating}
                 onMigrateLocalToCloud={handleMigrateLocalToCloud}
                 onExportFullBackup={handleExportFullBackup}
+                onEmailBackup={() => {
+                  handleExportFullBackup();
+                  const targetEmail = cloudUser?.email || 'jamiahasania2018@gmail.com';
+                  const subject = encodeURIComponent(
+                    `মাদ্রাসা হিসাব ও ক্যাম্পাস ব্যাকআপ (${todayIso()})`,
+                  );
+                  const body = encodeURIComponent(
+                    `আসসালামু আলাইকুম,\n\n${settings.institutionName || 'জামিয়া হাসানিয়া কওমী মাদ্রাসা ও এতিমখানা'}-এর পূর্ণাঙ্গ ব্যাকআপ ফাইলটি এই ডিভাইসে ডাউনলোড হয়েছে।\n\n• আয় এন্ট্রি: ${incomeData.length} টি\n• ব্যয় এন্ট্রি: ${expenseData.length} টি\n• মাসিক হিসাব: ${monthlyData.length} টি\n• নির্মাণ তহবিল: ${constructionData.length} টি\n• শিক্ষার্থী: ${portalState.students.length} জন\n• গ্যালারি ছবি: ${portalState.gallery.length} টি\n\nনিরাপদ কপি রাখার জন্য ডাউনলোডকৃত JSON ফাইলটি এই ইমেইলে অ্যাটাচ করে নিজের জিমেইলে পাঠিয়ে দিন।`,
+                  );
+                  const link = document.createElement('a');
+                  link.href = `mailto:${targetEmail}?subject=${subject}&body=${body}`;
+                  link.click();
+                  showToast(
+                    'ব্যাকআপ ফাইল ডাউনলোড হয়েছে — জিমেইল খুলে ফাইলটি সংযুক্ত (Attach) করে নিজেকে পাঠিয়ে রাখুন।',
+                  );
+                }}
                 onImportFullBackup={handleImportFullBackup}
                 onExportConstructionBackup={handleExportConstructionBackup}
                 onImportConstructionBackup={handleImportConstructionBackup}
