@@ -249,7 +249,7 @@ export function IncomeManagerView({
   const handlePrintAllFiltered = () => {
     onPrintReport({
       kind: 'general-detailed',
-      title: 'আয়ের হিসাব তালিকা',
+      title: sectorFilter !== 'all' ? `${sectorFilter} খাতের আয়ের হিসাব` : 'আয়ের হিসাব তালিকা',
       subtitle: buildFilterSubtitle(),
       category: 'income',
       rows: filtered.map(({ item }) => ({

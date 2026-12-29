@@ -38,7 +38,7 @@ export function PrintPreviewModal({
           <button
             type="button"
             onClick={onPrint}
-            className="inline-flex h-9 items-center gap-2 rounded-lg bg-blue-600 px-4 text-sm font-semibold text-white hover:bg-blue-500 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+            className="inline-flex h-9 items-center gap-2 rounded-lg bg-emerald-700 px-4 text-sm font-semibold text-white hover:bg-emerald-600 transition-colors cursor-pointer whitespace-nowrap shrink-0"
           >
             <Printer className="h-4 w-4" />
             <span>A4 প্রিন্ট / PDF</span>

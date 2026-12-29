@@ -2,9 +2,11 @@ import { useEffect, useMemo, useState } from 'react';
 import {
   Award,
   BookOpen,
+  BookOpenCheck,
   Building2,
   ChevronLeft,
   ChevronRight,
+  HeartHandshake,
   ImagePlus,
   LayoutDashboard,
   MapPin,
@@ -34,10 +36,24 @@ interface MadrasahPortalViewProps {
   settings: InstitutionSettings;
   portalState: MadrasahPortalState;
   canManage: boolean;
+  isPublicView?: boolean;
   onUpdateGallery: (next: GalleryItem[]) => void;
   onUpdateAchievements: (next: AchievementItem[]) => void;
   onNavigate: (page: NavPageId) => void;
   onNotify: (message: string, tone?: 'success' | 'error' | 'info') => void;
+}
+
+function isSafeImageUrl(url: string): boolean {
+  const trimmed = url.trim();
+  if (!trimmed) return false;
+  if (trimmed.startsWith('/')) return true;
+  if (/^data:image\/(png|jpeg|jpg|webp|gif);base64,/i.test(trimmed)) return true;
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+  } catch {
+    return false;
+  }
 }
 
 const ACHIEVEMENT_CATEGORIES: Record<AchievementItem['category'], string> = {
@@ -47,16 +63,46 @@ const ACHIEVEMENT_CATEGORIES: Record<AchievementItem['category'], string> = {
   infrastructure: 'ভবন ও উন্নয়ন',
 };
 
+const ACHIEVEMENT_STYLES: Record<
+  AchievementItem['category'],
+  { icon: typeof Award; boxCls: string; labelCls: string }
+> = {
+  academic: {
+    icon: Award,
+    boxCls: 'bg-emerald-50 text-emerald-800 border-emerald-200/80',
+    labelCls: 'text-emerald-800',
+  },
+  hifz: {
+    icon: BookOpenCheck,
+    boxCls: 'bg-teal-50 text-teal-800 border-teal-200/80',
+    labelCls: 'text-teal-800',
+  },
+  welfare: {
+    icon: HeartHandshake,
+    boxCls: 'bg-amber-50 text-amber-800 border-amber-200/80',
+    labelCls: 'text-amber-800',
+  },
+  infrastructure: {
+    icon: Building2,
+    boxCls: 'bg-slate-100 text-slate-700 border-slate-200',
+    labelCls: 'text-slate-700',
+  },
+};
+
 export function MadrasahPortalView({
   settings,
   portalState,
   canManage,
+  isPublicView = false,
   onUpdateGallery,
   onUpdateAchievements,
   onNavigate,
   onNotify,
 }: MadrasahPortalViewProps) {
   const [selectedCategory, setSelectedCategory] = useState<GalleryCategory | 'all'>('all');
+  const [selectedAchCategory, setSelectedAchCategory] = useState<
+    AchievementItem['category'] | 'all'
+  >('all');
   const [lightboxIdx, setLightboxIdx] = useState<number | null>(null);
   const [showPhotoModal, setShowPhotoModal] = useState(false);
   const [showAchievementModal, setShowAchievementModal] = useState(false);
@@ -79,6 +125,25 @@ export function MadrasahPortalView({
     if (selectedCategory === 'all') return portalState.gallery;
     return portalState.gallery.filter((item) => item.category === selectedCategory);
   }, [portalState.gallery, selectedCategory]);
+
+  const filteredAchievements = useMemo(() => {
+    if (selectedAchCategory === 'all') return portalState.achievements;
+    return portalState.achievements.filter((item) => item.category === selectedAchCategory);
+  }, [portalState.achievements, selectedAchCategory]);
+
+  const achievementCounts = useMemo(() => {
+    const counts: Record<AchievementItem['category'] | 'all', number> = {
+      all: portalState.achievements.length,
+      academic: 0,
+      hifz: 0,
+      welfare: 0,
+      infrastructure: 0,
+    };
+    portalState.achievements.forEach((a) => {
+      counts[a.category] = (counts[a.category] || 0) + 1;
+    });
+    return counts;
+  }, [portalState.achievements]);
 
   const activeLightboxItem =
     lightboxIdx !== null && filteredGallery[lightboxIdx] ? filteredGallery[lightboxIdx] : null;
@@ -133,8 +198,16 @@ export function MadrasahPortalView({
 
   const handleAddPhoto = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!canManage) {
+      onNotify('ছবি যুক্ত করার অনুমতি শুধুমাত্র অ্যাডমিনের রয়েছে।', 'error');
+      return;
+    }
     if (!photoTitle.trim() || !photoUrl.trim()) {
       onNotify('ছবির শিরোনাম এবং ছবি (ফাইল বা লিংক) দিন।', 'error');
+      return;
+    }
+    if (!isSafeImageUrl(photoUrl)) {
+      onNotify('শুধুমাত্র নিরাপদ http/https ছবির লিংক অথবা JPG/PNG/WebP ফাইল গ্রহণযোগ্য।', 'error');
       return;
     }
     const newItem: GalleryItem = {
@@ -220,24 +293,41 @@ export function MadrasahPortalView({
             দ্বীনি ইলম, আদব, আমল ও আধুনিক স্বচ্ছ ব্যবস্থাপনার সমন্বয়ে গড়ে ওঠা একটি নির্ভরযোগ্য কওমী শিক্ষা প্রতিষ্ঠান ও এতিমখানা।
           </p>
 
-          <div className="mt-6 flex flex-wrap items-center gap-3">
-            <button
-              type="button"
-              onClick={() => onNavigate('dashboard')}
-              className="inline-flex h-10 items-center gap-2 rounded-lg bg-white px-4 text-sm font-semibold text-emerald-950 hover:bg-emerald-50 transition-colors cursor-pointer whitespace-nowrap shrink-0"
-            >
-              <LayoutDashboard className="h-4 w-4" />
-              <span>হিসাব ড্যাশবোর্ড</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => onNavigate('campus')}
-              className="inline-flex h-10 items-center gap-2 rounded-lg border border-white/35 bg-white/10 backdrop-blur-xs px-4 text-sm font-semibold text-white hover:bg-white/20 transition-colors cursor-pointer whitespace-nowrap shrink-0"
-            >
-              <Users className="h-4 w-4" />
-              <span>ছাত্র ও শিক্ষক ব্যবস্থাপনা</span>
-            </button>
-          </div>
+          {!isPublicView ? (
+            <div className="mt-6 flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                onClick={() => onNavigate('dashboard')}
+                className="inline-flex h-10 items-center gap-2 rounded-lg bg-white px-4 text-sm font-semibold text-emerald-950 hover:bg-emerald-50 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              >
+                <LayoutDashboard className="h-4 w-4" />
+                <span>হিসাব ড্যাশবোর্ড</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => onNavigate('campus')}
+                className="inline-flex h-10 items-center gap-2 rounded-lg border border-white/35 bg-white/10 backdrop-blur-xs px-4 text-sm font-semibold text-white hover:bg-white/20 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              >
+                <Users className="h-4 w-4" />
+                <span>ছাত্র ও শিক্ষক ব্যবস্থাপনা</span>
+              </button>
+            </div>
+          ) : (
+            <div className="mt-6 flex flex-wrap items-center gap-3">
+              <a
+                href="#public-gallery"
+                className="inline-flex h-10 items-center gap-2 rounded-lg bg-white px-4 text-sm font-semibold text-emerald-950 hover:bg-emerald-50 transition-colors whitespace-nowrap shrink-0"
+              >
+                <span>গ্যালারি দেখুন</span>
+              </a>
+              <a
+                href="#public-achievements"
+                className="inline-flex h-10 items-center gap-2 rounded-lg border border-white/35 bg-white/10 backdrop-blur-xs px-4 text-sm font-semibold text-white hover:bg-white/20 transition-colors whitespace-nowrap shrink-0"
+              >
+                <span>আমাদের সাফল্য</span>
+              </a>
+            </div>
+          )}
         </div>
       </section>
 
@@ -276,7 +366,7 @@ export function MadrasahPortalView({
       </section>
 
       {/* Academic Departments */}
-      <section className="space-y-4">
+      <section id="public-departments" className="space-y-4 scroll-mt-20">
         <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-2 border-b border-slate-200/90 pb-3">
           <div>
             <h2 className="text-lg sm:text-xl font-bold text-slate-900">শিক্ষা বিভাগ ও সেবা</h2>
@@ -318,13 +408,13 @@ export function MadrasahPortalView({
         </div>
       </section>
 
-      {/* Achievements & Milestones */}
-      <section className="space-y-4">
+      {/* Achievements & Milestones (Category Organized) */}
+      <section id="public-achievements" className="space-y-4 scroll-mt-20">
         <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3 border-b border-slate-200/90 pb-3">
           <div>
             <h2 className="text-lg sm:text-xl font-bold text-slate-900">সাফল্য ও উল্লেখযোগ্য অর্জন</h2>
             <p className="text-sm text-slate-500 mt-0.5">
-              শিক্ষার্থীদের কৃতিত্ব, হিফজ সমাপনী ও মাদ্রাসার উন্নয়ন মাইলফলক
+              ক্যাটাগরি অনুযায়ী বোর্ড ফলাফল, হিফজ সমাপনী, এতিমখানা ও উন্নয়ন মাইলফলক
             </p>
           </div>
           {canManage && (
@@ -339,41 +429,92 @@ export function MadrasahPortalView({
           )}
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {portalState.achievements.map((item) => (
-            <article key={item.id} className="ledger-card p-5 flex gap-4 items-start">
-              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-800 border border-amber-200/70">
-                <Award className="h-5 w-5" />
-              </div>
-              <div className="min-w-0 flex-1">
-                <div className="flex items-start justify-between gap-2">
-                  <div className="text-xs font-semibold text-slate-500 tabular-nums">
-                    {item.year} · {ACHIEVEMENT_CATEGORIES[item.category]} ·{' '}
-                    <span className="text-emerald-800">{item.metric}</span>
-                  </div>
-                  {canManage && (
-                    <button
-                      type="button"
-                      onClick={() => handleDeleteAchievement(item.id)}
-                      aria-label="সাফল্য মুছুন"
-                      className="text-slate-400 hover:text-rose-600 p-1 rounded cursor-pointer shrink-0 transition-colors"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
-                  )}
-                </div>
-                <h3 className="mt-1 text-base font-bold text-slate-900 leading-snug">
-                  {item.title}
-                </h3>
-                <p className="mt-1.5 text-sm text-slate-600 leading-relaxed">{item.description}</p>
-              </div>
-            </article>
-          ))}
+        {/* Achievement Category Filter Tabs */}
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setSelectedAchCategory('all')}
+            className={`h-9 rounded-lg border px-3.5 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 tabular-nums ${
+              selectedAchCategory === 'all'
+                ? 'border-emerald-800 bg-emerald-800 text-white'
+                : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+            }`}
+          >
+            সকল সাফল্য ({toBnDigits(achievementCounts.all)})
+          </button>
+          {(Object.keys(ACHIEVEMENT_CATEGORIES) as AchievementItem['category'][]).map((cat) => {
+            const active = selectedAchCategory === cat;
+            return (
+              <button
+                key={cat}
+                type="button"
+                onClick={() => setSelectedAchCategory(cat)}
+                className={`h-9 rounded-lg border px-3.5 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 tabular-nums ${
+                  active
+                    ? 'border-emerald-800 bg-emerald-800 text-white'
+                    : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                }`}
+              >
+                {ACHIEVEMENT_CATEGORIES[cat]} ({toBnDigits(achievementCounts[cat])})
+              </button>
+            );
+          })}
         </div>
+
+        {filteredAchievements.length === 0 ? (
+          <div className="ledger-card p-8 text-center text-sm text-slate-500">
+            এই ক্যাটাগরিতে এখনো কোনো সাফল্য যুক্ত করা হয়নি।
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {filteredAchievements.map((item) => {
+              const style = ACHIEVEMENT_STYLES[item.category] || ACHIEVEMENT_STYLES.academic;
+              const AchIcon = style.icon;
+              return (
+                <article
+                  key={item.id}
+                  className="ledger-card p-5 flex gap-4 items-start transition-shadow hover:shadow-sm"
+                >
+                  <div
+                    className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border ${style.boxCls}`}
+                  >
+                    <AchIcon className="h-5 w-5" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="text-xs font-semibold text-slate-500 tabular-nums leading-snug">
+                        <span className={style.labelCls}>{ACHIEVEMENT_CATEGORIES[item.category]}</span>
+                        <span> · {item.year}</span>
+                        <span> · </span>
+                        <span className="font-bold text-slate-800">{item.metric}</span>
+                      </div>
+                      {canManage && (
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteAchievement(item.id)}
+                          aria-label="সাফল্য মুছুন"
+                          className="text-slate-400 hover:text-rose-600 p-1 rounded cursor-pointer shrink-0 transition-colors"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                    </div>
+                    <h3 className="mt-1.5 text-base font-bold text-slate-900 leading-snug">
+                      {item.title}
+                    </h3>
+                    <p className="mt-1.5 text-sm text-slate-600 leading-relaxed">
+                      {item.description}
+                    </p>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        )}
       </section>
 
       {/* Interactive Photo Gallery */}
-      <section className="space-y-4">
+      <section id="public-gallery" className="space-y-4 scroll-mt-20">
         <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-3 border-b border-slate-200/90 pb-3">
           <div>
             <h2 className="text-lg sm:text-xl font-bold text-slate-900">ক্যাম্পাস ও কার্যক্রমের গ্যালারি</h2>
@@ -457,7 +598,10 @@ export function MadrasahPortalView({
       </section>
 
       {/* Contact & Institutional Footer Card */}
-      <section className="emerald-lattice-surface rounded-2xl p-6 sm:p-8 text-white flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
+      <section
+        id="public-contact"
+        className="emerald-lattice-surface rounded-2xl p-6 sm:p-8 text-white flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6 scroll-mt-20"
+      >
         <div className="space-y-2 max-w-2xl">
           <div className="text-xs font-semibold text-emerald-200/90">যোগাযোগ ও অনুদান সহায়তা</div>
           <h2 className="text-xl font-bold leading-snug">{instName}</h2>
@@ -475,14 +619,16 @@ export function MadrasahPortalView({
             </span>
           </div>
         </div>
-        <button
-          type="button"
-          onClick={() => onNavigate('construction')}
-          className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-amber-600 px-5 text-sm font-semibold text-white hover:bg-amber-700 transition-colors cursor-pointer whitespace-nowrap shrink-0 self-start lg:self-auto"
-        >
-          <Building2 className="h-4 w-4" />
-          <span>নির্মাণ তহবিল দেখুন</span>
-        </button>
+        {!isPublicView && (
+          <button
+            type="button"
+            onClick={() => onNavigate('construction')}
+            className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-amber-600 px-5 text-sm font-semibold text-white hover:bg-amber-700 transition-colors cursor-pointer whitespace-nowrap shrink-0 self-start lg:self-auto"
+          >
+            <Building2 className="h-4 w-4" />
+            <span>নির্মাণ তহবিল দেখুন</span>
+          </button>
+        )}
       </section>
 
       {/* Lightbox Modal */}

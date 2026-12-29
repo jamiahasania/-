@@ -209,7 +209,7 @@ export function ExpenseManagerView({
   const handlePrintAllFiltered = () => {
     onPrintReport({
       kind: 'general-detailed',
-      title: 'ব্যয়ের হিসাব তালিকা',
+      title: sectorFilter !== 'all' ? `${sectorFilter} খাতের ব্যয়ের হিসাব` : 'ব্যয়ের হিসাব তালিকা',
       subtitle: buildFilterSubtitle(),
       category: 'expense',
       rows: filtered.map(({ item }) => ({

@@ -1,6 +1,11 @@
 export type NavPageId =
   | 'portal'
   | 'campus'
+  | 'students'
+  | 'staff'
+  | 'routine'
+  | 'academics'
+  | 'attendance'
   | 'dashboard'
   | 'income'
   | 'expense'
@@ -250,6 +255,8 @@ export type PrintSpec =
   | {
       kind: 'general-annual';
       title: string;
+      subtitle?: string;
+      category?: 'income' | 'expense' | 'both';
       year: string;
       months: AnnualMonthRow[];
       totalIncome: number;
@@ -275,6 +282,7 @@ export type PrintSpec =
       kind: 'construction-detailed';
       title: string;
       subtitle: string;
+      category?: 'income' | 'expense' | 'both';
       rows: ConstructionRecord[];
       totalIncome: number;
       totalExpense: number;
@@ -283,6 +291,7 @@ export type PrintSpec =
       kind: 'construction-sector-combined';
       title: string;
       subtitle: string;
+      category?: 'income' | 'expense' | 'both';
       rows: SectorCombinedRow[];
       totalIncome: number;
       totalExpense: number;

@@ -11,18 +11,24 @@ import { DashboardView } from './components/modules/DashboardView';
 import { DataMigrationView } from './components/modules/DataMigrationView';
 import { ExpenseManagerView } from './components/modules/ExpenseManagerView';
 import { IncomeManagerView } from './components/modules/IncomeManagerView';
+import { AttendanceManagementView } from './components/modules/AttendanceManagementView';
 import { CampusManagementView } from './components/modules/CampusManagementView';
 import { LockScreen } from './components/modules/LockScreen';
 import { MadrasahPortalView } from './components/modules/MadrasahPortalView';
 import { MonthlyView } from './components/modules/MonthlyView';
 import { ReportsView } from './components/modules/ReportsView';
+import { RoutineManagementView } from './components/modules/RoutineManagementView';
 import { SectorsView } from './components/modules/SectorsView';
 import { SettingsView } from './components/modules/SettingsView';
+import { StaffManagementView } from './components/modules/StaffManagementView';
+import { StudentManagementView } from './components/modules/StudentManagementView';
 import { SuperAdminPanelView } from './components/modules/SuperAdminPanelView';
+import { SyllabusLessonView } from './components/modules/SyllabusLessonView';
 import { UsersView } from './components/modules/UsersView';
 import { VouchersView } from './components/modules/VouchersView';
 import { A4PrintSheets } from './components/print/A4PrintSheets';
 import { PrintPreviewModal } from './components/print/PrintPreviewModal';
+import { PublicPortalShell } from './components/public/PublicPortalShell';
 import { ConfirmModal } from './components/ui/ConfirmModal';
 import { OfflineSyncBanner } from './components/ui/OfflineSyncBanner';
 import { PromptModal } from './components/ui/PromptModal';
@@ -34,6 +40,9 @@ import {
   INSTITUTION,
   generateDemoData,
 } from './constants/institution';
+import { onAuthStateChanged, type User as FirebaseUser } from 'firebase/auth';
+import { auth, authFetch, logOut as firebaseLogOut, signInWithGoogle } from './lib/firebase';
+import { CloudSyncCard } from './components/ui/CloudSyncCard';
 import { isSupabaseConfigured, supabase } from './lib/supabase';
 import {
   computeClientTxId,
@@ -89,7 +98,15 @@ import {
   savePrintOptions,
   saveUsersData,
 } from './utils/storage';
-import { loadPortalState, savePortalState } from './utils/managementStorage';
+import {
+  countPortalRecords,
+  getLastPortalSavedAt,
+  loadPortalState,
+  loadPortalStateAsync,
+  normalizePortalState,
+  requestPersistentBrowserStorage,
+  savePortalStateAsync,
+} from './utils/managementStorage';
 import type { MadrasahPortalState } from './types/management';
 
 function formatSupabaseError(err: unknown, fallback = 'অপারেশন সম্পন্ন করা যায়নি।'): string {
@@ -136,6 +153,23 @@ export default function App() {
   const [lastDate, setLastDate] = useState<string>(localSnapshot.lastDate);
   const [users, setUsers] = useState<UserAccount[]>(localSnapshot.users);
   const [portalState, setPortalState] = useState<MadrasahPortalState>(() => loadPortalState());
+  const portalHydratedRef = useRef(false);
+  const [lastPortalSavedAt, setLastPortalSavedAt] = useState<string | null>(() =>
+    getLastPortalSavedAt(),
+  );
+  const [storageProtected, setStorageProtected] = useState(false);
+
+  // Cloud SQL (PostgreSQL + Firebase Google Auth) persistence state
+  const [cloudUser, setCloudUser] = useState<FirebaseUser | null>(null);
+  const [cloudRole, setCloudRole] = useState<string | null>(null);
+  const [cloudSyncStatus, setCloudSyncStatus] = useState<
+    'disconnected' | 'connecting' | 'synced' | 'saving' | 'error' | 'pending_approval'
+  >('disconnected');
+  const [cloudLastSavedAt, setCloudLastSavedAt] = useState<string | null>(null);
+  const [cloudRevision, setCloudRevision] = useState<number | null>(null);
+  const [cloudError, setCloudError] = useState<string>('');
+  const cloudReadyToPushRef = useRef(false);
+  const cloudSuppressNextPushRef = useRef(false);
 
   // Supabase Auth & RBAC state
   const [session, setSession] = useState<Session | null>(null);
@@ -161,9 +195,12 @@ export default function App() {
   const [migrating, setMigrating] = useState(false);
   const submitLockRef = useRef(false);
 
-  // Local fallback lock state
+  // Public vs Official Login Gate state (visitors always land on Public Website first)
+  const [showLoginGate, setShowLoginGate] = useState<boolean>(false);
+
+  // Local fallback lock state — locked by default until explicitly unlocked in this tab
   const [isLocked, setIsLocked] = useState<boolean>(
-    () => !isSupabaseMode && sessionStorage.getItem('madrasah_locked') === '1',
+    () => !isSupabaseMode && sessionStorage.getItem('madrasah_unlocked') !== '1',
   );
   const [activeUserId, setActiveUserId] = useState<string>(
     () =>
@@ -238,9 +275,462 @@ export default function App() {
     savePrintOptions(printOptions);
   }, [printOptions]);
 
+  // Hydrate full campus/portal state from high-capacity IndexedDB on startup & protect browser storage
   useEffect(() => {
-    savePortalState(portalState);
-  }, [portalState]);
+    let active = true;
+    void requestPersistentBrowserStorage().then((granted) => {
+      if (active) setStorageProtected(granted);
+    });
+    void loadPortalStateAsync().then(({ state }) => {
+      if (!active) return;
+      setPortalState(state);
+      portalHydratedRef.current = true;
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // Load latest cloud campus_portal_state in Supabase mode when approved staff logs in
+  useEffect(() => {
+    if (!isSupabaseMode || !supabase || !session || !cloudProfile?.isApproved || !cloudProfile?.isActive) {
+      return;
+    }
+    let active = true;
+    void supabase
+      .from('campus_portal_state')
+      .select('state, updated_at')
+      .eq('id', 'main')
+      .maybeSingle()
+      .then(({ data, error }) => {
+        if (!active || error || !data?.state) return;
+        setPortalState(normalizePortalState(data.state as Partial<MadrasahPortalState>));
+        if (typeof data.updated_at === 'string') setLastPortalSavedAt(data.updated_at);
+        portalHydratedRef.current = true;
+      });
+    return () => {
+      active = false;
+    };
+  }, [isSupabaseMode, session, cloudProfile]);
+
+  // Save full portalState to IndexedDB after hydration (+ debounced cloud upsert for admins in Supabase mode)
+  useEffect(() => {
+    if (!portalHydratedRef.current) return;
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      void savePortalStateAsync(portalState).then((res) => {
+        if (cancelled) return;
+        if (res.ok) {
+          setLastPortalSavedAt(res.savedAt);
+        } else if (res.error) {
+          showToast(res.error, 'error');
+        }
+      });
+
+      if (
+        isSupabaseMode &&
+        supabase &&
+        session &&
+        cloudProfile?.isApproved &&
+        cloudProfile?.isActive &&
+        (cloudProfile.role === 'super_admin' || cloudProfile.role === 'admin')
+      ) {
+        void supabase
+          .from('campus_portal_state')
+          .upsert({
+            id: 'main',
+            state: portalState,
+            updated_at: new Date().toISOString(),
+            updated_by: session.user.id,
+          });
+      }
+    }, 350);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [portalState, isSupabaseMode, session, cloudProfile, showToast]);
+
+  // Helper to build a complete cloud backup payload containing ALL modules + photos
+  const buildCloudPayload = useCallback(
+    () => ({
+      incomeData,
+      expenseData,
+      monthlyData,
+      constructionData,
+      incomeSectors,
+      expenseSectors,
+      constructionSectors,
+      settings,
+      printOptions,
+      portalState,
+    }),
+    [
+      incomeData,
+      expenseData,
+      monthlyData,
+      constructionData,
+      incomeSectors,
+      expenseSectors,
+      constructionSectors,
+      settings,
+      printOptions,
+      portalState,
+    ],
+  );
+
+  // Helper to merge pending public online admissions without duplicates
+  const mergePendingAdmissions = useCallback(
+    (basePortal: MadrasahPortalState, incoming: unknown[]) => {
+      if (!Array.isArray(incoming) || incoming.length === 0) return basePortal;
+      const existingIds = new Set(basePortal.admissions.map((a) => a.id));
+      const extras = incoming.filter(
+        (item): item is MadrasahPortalState['admissions'][number] =>
+          Boolean(
+            item &&
+              typeof item === 'object' &&
+              typeof (item as { id?: string }).id === 'string' &&
+              !existingIds.has((item as { id: string }).id),
+          ),
+      );
+      if (extras.length === 0) return basePortal;
+      return {
+        ...basePortal,
+        admissions: [...extras, ...basePortal.admissions],
+      };
+    },
+    [],
+  );
+
+  // Push ALL current data to Cloud SQL PostgreSQL
+  const pushAllToCloud = useCallback(
+    async (summary = 'স্বয়ংক্রিয় ক্লাউড সংরক্ষণ', overridePayload?: ReturnType<typeof buildCloudPayload>) => {
+      if (!auth.currentUser) return false;
+      setCloudSyncStatus('saving');
+      setCloudError('');
+      try {
+        const resp = await authFetch('/api/cloud/state', {
+          method: 'PUT',
+          body: JSON.stringify({
+            ...(overridePayload || buildCloudPayload()),
+            summary,
+          }),
+        });
+        const json = (await resp.json().catch(() => ({}))) as {
+          error?: string;
+          revision?: number;
+          updatedAt?: string;
+        };
+        if (!resp.ok) {
+          setCloudSyncStatus(resp.status === 403 ? 'pending_approval' : 'error');
+          setCloudError(json.error || 'ক্লাউডে সংরক্ষণ করা যায়নি।');
+          return false;
+        }
+        if (typeof json.revision === 'number') setCloudRevision(json.revision);
+        if (typeof json.updatedAt === 'string') setCloudLastSavedAt(json.updatedAt);
+        setCloudSyncStatus('synced');
+        return true;
+      } catch {
+        setCloudSyncStatus('error');
+        setCloudError('ইন্টারনেট বা সার্ভারের সাথে সংযোগ করা যায়নি।');
+        return false;
+      }
+    },
+    [buildCloudPayload],
+  );
+
+  // Pull ALL saved data from Cloud SQL PostgreSQL (or initialize cloud if empty)
+  const pullFromCloud = useCallback(
+    async (allowInitialPush = false) => {
+      if (!auth.currentUser) return;
+      setCloudSyncStatus('connecting');
+      setCloudError('');
+      try {
+        const resp = await authFetch('/api/cloud/state');
+        const json = (await resp.json().catch(() => ({}))) as {
+          error?: string;
+          role?: string;
+          user?: { role?: string };
+          canWrite?: boolean;
+          pendingAdmissions?: unknown[];
+          workspace?: {
+            incomeData?: IncomeRecord[];
+            expenseData?: ExpenseRecord[];
+            monthlyData?: MonthlyRecord[];
+            constructionData?: ConstructionRecord[];
+            incomeSectors?: string[];
+            expenseSectors?: string[];
+            constructionSectors?: string[];
+            settings?: Partial<InstitutionSettings>;
+            printOptions?: Partial<PrintOptions>;
+            portalState?: Partial<MadrasahPortalState>;
+            revision?: number;
+            updatedAt?: string;
+          } | null;
+        };
+        if (!resp.ok) {
+          setCloudRole(json.role || json.user?.role || 'viewer');
+          cloudReadyToPushRef.current = false;
+          setCloudSyncStatus(resp.status === 403 ? 'pending_approval' : 'error');
+          setCloudError(json.error || 'ক্লাউড তথ্য লোড করা যায়নি।');
+          return;
+        }
+
+        const role = json.user?.role || 'viewer';
+        setCloudRole(role);
+
+        if (!json.workspace) {
+          cloudReadyToPushRef.current = true;
+          if (allowInitialPush) {
+            const mergedPortal = mergePendingAdmissions(
+              portalState,
+              json.pendingAdmissions || [],
+            );
+            if (mergedPortal !== portalState) {
+              cloudSuppressNextPushRef.current = true;
+              setPortalState(mergedPortal);
+            }
+            const ok = await pushAllToCloud('প্রথমবারের পূর্ণাঙ্গ ক্লাউড ব্যাকআপ', {
+              ...buildCloudPayload(),
+              portalState: mergedPortal,
+            });
+            if (ok) showToast('আপনার সকল তথ্য স্থায়ীভাবে ক্লাউডে সংরক্ষিত হয়েছে।');
+          } else {
+            setCloudSyncStatus('synced');
+          }
+          return;
+        }
+
+        const ws = json.workspace;
+        const localTotal =
+          incomeData.length +
+          expenseData.length +
+          monthlyData.length +
+          constructionData.length;
+        const cloudTotal =
+          (Array.isArray(ws.incomeData) ? ws.incomeData.length : 0) +
+          (Array.isArray(ws.expenseData) ? ws.expenseData.length : 0) +
+          (Array.isArray(ws.monthlyData) ? ws.monthlyData.length : 0) +
+          (Array.isArray(ws.constructionData) ? ws.constructionData.length : 0);
+
+        // If connecting for the first time and cloud is empty while local has records, push local up safely
+        if (allowInitialPush && cloudTotal === 0 && localTotal > 0) {
+          const mergedPortal = mergePendingAdmissions(
+            portalState,
+            json.pendingAdmissions || [],
+          );
+          if (mergedPortal !== portalState) {
+            cloudSuppressNextPushRef.current = true;
+            setPortalState(mergedPortal);
+          }
+          cloudReadyToPushRef.current = true;
+          await pushAllToCloud('লোকাল হিসাব ও ক্যাম্পাস তথ্য ক্লাউডে স্থানান্তর', {
+            ...buildCloudPayload(),
+            portalState: mergedPortal,
+          });
+          showToast('আপনার সব লোকাল তথ্য ক্লাউডে নিরাপদে সংরক্ষিত হয়েছে।');
+          return;
+        }
+
+        // Apply authoritative cloud snapshot
+        cloudSuppressNextPushRef.current = true;
+        if (Array.isArray(ws.incomeData)) setIncomeData(ws.incomeData);
+        if (Array.isArray(ws.expenseData)) setExpenseData(ws.expenseData);
+        if (Array.isArray(ws.monthlyData)) setMonthlyData(ws.monthlyData);
+        if (Array.isArray(ws.constructionData)) setConstructionData(ws.constructionData);
+        if (Array.isArray(ws.incomeSectors) && ws.incomeSectors.length > 0) {
+          setIncomeSectors(ws.incomeSectors);
+        }
+        if (Array.isArray(ws.expenseSectors) && ws.expenseSectors.length > 0) {
+          setExpenseSectors(ws.expenseSectors);
+        }
+        if (Array.isArray(ws.constructionSectors) && ws.constructionSectors.length > 0) {
+          setConstructionSectors(ws.constructionSectors);
+        }
+        if (ws.settings && typeof ws.settings === 'object') {
+          setSettings((prev) => ({ ...prev, ...ws.settings }));
+        }
+        if (ws.printOptions && typeof ws.printOptions === 'object') {
+          setPrintOptions((prev) => ({ ...prev, ...ws.printOptions }));
+        }
+        if (ws.portalState && typeof ws.portalState === 'object') {
+          const hydratedPortal = normalizePortalState(ws.portalState);
+          const mergedPortal = mergePendingAdmissions(
+            hydratedPortal,
+            json.pendingAdmissions || [],
+          );
+          setPortalState(mergedPortal);
+          portalHydratedRef.current = true;
+        }
+        if (typeof ws.revision === 'number') setCloudRevision(ws.revision);
+        if (typeof ws.updatedAt === 'string') setCloudLastSavedAt(ws.updatedAt);
+        cloudReadyToPushRef.current = Boolean(json.canWrite);
+        setCloudSyncStatus('synced');
+      } catch {
+        setCloudSyncStatus('error');
+        setCloudError('ক্লাউড সংযোগে সমস্যা হয়েছে।');
+      }
+    },
+    [
+      buildCloudPayload,
+      constructionData.length,
+      expenseData.length,
+      incomeData.length,
+      mergePendingAdmissions,
+      monthlyData.length,
+      portalState,
+      pushAllToCloud,
+      showToast,
+    ],
+  );
+
+  // Listen to Firebase Auth state for Cloud SQL sync
+  useEffect(() => {
+    const unsub = onAuthStateChanged(auth, (fbUser) => {
+      setCloudUser(fbUser);
+      if (!fbUser) {
+        setCloudRole(null);
+        setCloudSyncStatus('disconnected');
+        setCloudError('');
+        cloudReadyToPushRef.current = false;
+        return;
+      }
+      void pullFromCloud(true);
+    });
+    return () => unsub();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Load latest non-sensitive public portal content from Cloud SQL on initial visit
+  useEffect(() => {
+    let active = true;
+    fetch('/api/public/portal')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((res) => {
+        if (!active || !res?.data) return;
+        const { settings: pubSettings, portal: pubPortal } = res.data as {
+          settings?: Partial<InstitutionSettings>;
+          portal?: Partial<MadrasahPortalState>;
+        };
+        if (pubSettings && typeof pubSettings === 'object') {
+          setSettings((prev) => ({
+            ...prev,
+            institutionName: pubSettings.institutionName || prev.institutionName,
+            shortName: pubSettings.shortName || prev.shortName,
+            logoUrl: pubSettings.logoUrl || prev.logoUrl,
+            address: pubSettings.address || prev.address,
+            mobile: pubSettings.mobile || prev.mobile,
+            office: pubSettings.office || prev.office,
+            notice: pubSettings.notice || prev.notice,
+          }));
+        }
+        if (pubPortal && typeof pubPortal === 'object' && !auth.currentUser) {
+          setPortalState((prev) => ({
+            ...prev,
+            gallery:
+              Array.isArray(pubPortal.gallery) && pubPortal.gallery.length > 0
+                ? pubPortal.gallery
+                : prev.gallery,
+            achievements:
+              Array.isArray(pubPortal.achievements) && pubPortal.achievements.length > 0
+                ? pubPortal.achievements
+                : prev.achievements,
+            notices:
+              Array.isArray(pubPortal.notices) && pubPortal.notices.length > 0
+                ? pubPortal.notices
+                : prev.notices,
+            books:
+              Array.isArray(pubPortal.books) && pubPortal.books.length > 0
+                ? pubPortal.books
+                : prev.books,
+            syllabus:
+              Array.isArray(pubPortal.syllabus) && pubPortal.syllabus.length > 0
+                ? pubPortal.syllabus
+                : prev.syllabus,
+            events:
+              Array.isArray(pubPortal.events) && pubPortal.events.length > 0
+                ? pubPortal.events
+                : prev.events,
+          }));
+        }
+      })
+      .catch(() => {
+        // Offline / unseeded fallback safely uses IndexedDB cache
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // Debounced auto-save of ALL app data to Cloud SQL whenever connected & online
+  useEffect(() => {
+    if (!cloudUser || !cloudReadyToPushRef.current || !isOnline || !portalHydratedRef.current) {
+      return;
+    }
+    if (cloudSuppressNextPushRef.current) {
+      cloudSuppressNextPushRef.current = false;
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      void pushAllToCloud('স্বয়ংক্রিয় ক্লাউড সংরক্ষণ');
+    }, 1200);
+    return () => window.clearTimeout(timer);
+  }, [
+    cloudUser,
+    isOnline,
+    incomeData,
+    expenseData,
+    monthlyData,
+    constructionData,
+    incomeSectors,
+    expenseSectors,
+    constructionSectors,
+    settings,
+    printOptions,
+    portalState,
+    pushAllToCloud,
+  ]);
+
+  const handleConnectCloudGoogle = async () => {
+    setCloudSyncStatus('connecting');
+    setCloudError('');
+    try {
+      await signInWithGoogle();
+    } catch (err) {
+      setCloudSyncStatus('error');
+      setCloudError(
+        err instanceof Error && err.message.includes('popup-closed')
+          ? 'লগইন উইন্ডোটি বন্ধ করা হয়েছে। পুনরায় চেষ্টা করুন।'
+          : 'Google লগইন সম্পন্ন হয়নি। অনুগ্রহ করে আবার চেষ্টা করুন।',
+      );
+    }
+  };
+
+  const handleDisconnectCloud = async () => {
+    await firebaseLogOut();
+    setCloudUser(null);
+    setCloudRole(null);
+    setCloudSyncStatus('disconnected');
+    cloudReadyToPushRef.current = false;
+    showToast('ক্লাউড সংযোগ বিচ্ছিন্ন করা হয়েছে।', 'info');
+  };
+
+  const handleSubmitPublicAdmission = useCallback(
+    (app: MadrasahPortalState['admissions'][number]) => {
+      setPortalState((prev) => ({
+        ...prev,
+        admissions: [app, ...prev.admissions],
+      }));
+      void fetch('/api/public/admissions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(app),
+      }).catch(() => {
+        // Offline safe: remains in local IndexedDB
+      });
+    },
+    [],
+  );
 
   // Health check for server-side Admin API availability
   useEffect(() => {
@@ -637,17 +1127,24 @@ export default function App() {
       setCloudProfile(null);
       setSession(null);
       setActivePage('dashboard');
+      setShowLoginGate(false);
       return;
     }
+    sessionStorage.removeItem('madrasah_unlocked');
     sessionStorage.setItem('madrasah_locked', '1');
     setIsLocked(true);
+    setActivePage('dashboard');
+    setShowLoginGate(false);
   };
 
   const handleUnlockApp = (user: UserAccount) => {
     sessionStorage.removeItem('madrasah_locked');
+    sessionStorage.setItem('madrasah_unlocked', '1');
     sessionStorage.setItem('madrasah_active_user_id', user.id);
     setActiveUserId(user.id);
+    setShowLoginGate(false);
     setIsLocked(false);
+    setActivePage('dashboard');
     showToast(`স্বাগতম, ${user.fullName}`);
   };
 
@@ -1590,7 +2087,7 @@ export default function App() {
   };
 
   const handleExportFullBackup = () => {
-    downloadJson(`Madrasah_Accounts_Backup_${todayIso()}.json`, {
+    downloadJson(`Madrasah_Complete_Backup_${todayIso()}.json`, {
       incomeData,
       expenseData,
       monthlyData,
@@ -1599,10 +2096,13 @@ export default function App() {
       settings,
       constructionData,
       constructionSectors,
-      backupVersion: 3,
+      printOptions,
+      portalState,
+      ...(isSupabaseMode ? {} : { users }),
+      backupVersion: 4,
       createdAt: new Date().toISOString(),
     });
-    showToast('সম্পূর্ণ ব্যাকআপ ফাইল ডাউনলোড শুরু হয়েছে।');
+    showToast('সব তথ্যের পূর্ণাঙ্গ ব্যাকআপ ফাইল (v4) ডাউনলোড শুরু হয়েছে।');
   };
 
   const handleImportFullBackup = (file: File) => {
@@ -1640,8 +2140,16 @@ export default function App() {
                 if (parsed.settings && typeof parsed.settings === 'object' && callerIsSuperAdmin) {
                   await handleSaveSettings({ ...settings, ...parsed.settings });
                 }
+                if (parsed.portalState && typeof parsed.portalState === 'object') {
+                  setPortalState(
+                    normalizePortalState(parsed.portalState as Partial<MadrasahPortalState>),
+                  );
+                }
+                if (parsed.printOptions && typeof parsed.printOptions === 'object') {
+                  setPrintOptions((prev) => ({ ...prev, ...parsed.printOptions }));
+                }
                 await loadCloudState(cloudProfile);
-                showToast('ব্যাকআপ সফলভাবে ক্লাউডে রিস্টোর হয়েছে।');
+                showToast('সব তথ্য সফলভাবে ক্লাউডে রিস্টোর হয়েছে।');
               } catch (err) {
                 showToast(formatSupabaseError(err), 'error');
               } finally {
@@ -1658,13 +2166,24 @@ export default function App() {
             if (parsed.settings && typeof parsed.settings === 'object') {
               setSettings((prev) => ({ ...prev, ...parsed.settings }));
             }
+            if (parsed.printOptions && typeof parsed.printOptions === 'object') {
+              setPrintOptions((prev) => ({ ...prev, ...parsed.printOptions }));
+            }
             if (Array.isArray(parsed.constructionData)) {
               setConstructionData(parsed.constructionData);
             }
             if (Array.isArray(parsed.constructionSectors)) {
               setConstructionSectors(parsed.constructionSectors);
             }
-            showToast('ব্যাকআপ সফলভাবে রিস্টোর করা হয়েছে।');
+            if (parsed.portalState && typeof parsed.portalState === 'object') {
+              setPortalState(
+                normalizePortalState(parsed.portalState as Partial<MadrasahPortalState>),
+              );
+            }
+            if (Array.isArray(parsed.users) && parsed.users.length > 0) {
+              setUsers(parsed.users);
+            }
+            showToast('সব তথ্য সফলভাবে রিস্টোর করা হয়েছে।');
           },
         });
       } catch {
@@ -2044,6 +2563,16 @@ export default function App() {
   }
 
   if (isSupabaseMode && !session) {
+    if (!showLoginGate) {
+      return (
+        <PublicPortalShell
+          settings={settings}
+          portalState={portalState}
+          onOpenLogin={() => setShowLoginGate(true)}
+          onSubmitAdmission={handleSubmitPublicAdmission}
+        />
+      );
+    }
     return (
       <AuthScreen
         settings={settings}
@@ -2053,6 +2582,7 @@ export default function App() {
         onSignIn={handleSignIn}
         onRefreshProfile={handleRefreshProfile}
         onSignOut={handleSignOut}
+        onBackToPublic={() => setShowLoginGate(false)}
       />
     );
   }
@@ -2083,12 +2613,30 @@ export default function App() {
         onSignIn={handleSignIn}
         onRefreshProfile={handleRefreshProfile}
         onSignOut={handleSignOut}
+        onBackToPublic={() => setShowLoginGate(false)}
       />
     );
   }
 
   if (!isSupabaseMode && isLocked) {
-    return <LockScreen settings={settings} users={users} onUnlock={handleUnlockApp} />;
+    if (!showLoginGate) {
+      return (
+        <PublicPortalShell
+          settings={settings}
+          portalState={portalState}
+          onOpenLogin={() => setShowLoginGate(true)}
+          onSubmitAdmission={handleSubmitPublicAdmission}
+        />
+      );
+    }
+    return (
+      <LockScreen
+        settings={settings}
+        users={users}
+        onUnlock={handleUnlockApp}
+        onBackToPublic={() => setShowLoginGate(false)}
+      />
+    );
   }
 
   return (
@@ -2129,6 +2677,22 @@ export default function App() {
             onSyncNow={handleSyncNow}
           />
 
+          {!isSupabaseMode && !cloudUser && (
+            <div className="no-print border-b border-emerald-200 bg-emerald-50/70 px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-emerald-950">
+              <span className="font-medium">
+                সব তথ্য স্থায়ীভাবে ক্লাউডে সংরক্ষণ ও সব ডিভাইসে সিঙ্ক চালু করতে আপনার Google অ্যাকাউন্ট দিয়ে একবার যুক্ত করুন।
+              </span>
+              <button
+                type="button"
+                disabled={cloudSyncStatus === 'connecting'}
+                onClick={handleConnectCloudGoogle}
+                className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-emerald-800 px-3 text-xs font-semibold text-white hover:bg-emerald-900 cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0"
+              >
+                {cloudSyncStatus === 'connecting' ? 'সংযোগ হচ্ছে...' : 'Google দিয়ে চালু করুন'}
+              </button>
+            </div>
+          )}
+
           <main className="flex-1 w-full max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 py-6 pb-24 lg:pb-10">
             {activePage === 'portal' && (
               <MadrasahPortalView
@@ -2146,14 +2710,122 @@ export default function App() {
               />
             )}
 
-            {activePage === 'campus' && (
-              <CampusManagementView
+            {activePage === 'students' && (
+              <StudentManagementView
+                settings={settings}
+                portalState={portalState}
+                canManage={callerIsSuperAdmin || activeProfile.role === 'admin'}
+                onUpdateStudents={(students) =>
+                  setPortalState((prev) => ({ ...prev, students }))
+                }
+                onUpdateAdmissions={(admissions) =>
+                  setPortalState((prev) => ({ ...prev, admissions }))
+                }
+                onUpdateBooks={(books) =>
+                  setPortalState((prev) => ({ ...prev, books }))
+                }
+                onAddSmsLog={(sms) =>
+                  setPortalState((prev) => ({ ...prev, smsLogs: [sms, ...prev.smsLogs] }))
+                }
+                onNotify={showToast}
+              />
+            )}
+
+            {activePage === 'staff' && (
+              <StaffManagementView
+                settings={settings}
+                portalState={portalState}
+                canManage={callerIsSuperAdmin || activeProfile.role === 'admin'}
+                onUpdateTeachers={(teachers) =>
+                  setPortalState((prev) => ({ ...prev, teachers }))
+                }
+                onUpdateLeaves={(leaveRequests) =>
+                  setPortalState((prev) => ({ ...prev, leaveRequests }))
+                }
+                onUpdatePayroll={(payroll) =>
+                  setPortalState((prev) => ({ ...prev, payroll }))
+                }
+                onUpdateRequisitions={(requisitions) =>
+                  setPortalState((prev) => ({ ...prev, requisitions }))
+                }
+                onUpdateStore={(storeItems) =>
+                  setPortalState((prev) => ({ ...prev, storeItems }))
+                }
+                onUpdateTasks={(staffTasks) =>
+                  setPortalState((prev) => ({ ...prev, staffTasks }))
+                }
+                onNotify={showToast}
+              />
+            )}
+
+            {activePage === 'routine' && (
+              <RoutineManagementView
+                portalState={portalState}
+                canManage={callerIsSuperAdmin || activeProfile.role === 'admin'}
+                onUpdateRoutine={(routineSlots) =>
+                  setPortalState((prev) => ({ ...prev, routineSlots }))
+                }
+                onUpdateProxy={(proxyClasses) =>
+                  setPortalState((prev) => ({ ...prev, proxyClasses }))
+                }
+                onNotify={showToast}
+              />
+            )}
+
+            {activePage === 'academics' && (
+              <SyllabusLessonView
+                portalState={portalState}
+                canManage={callerIsSuperAdmin || activeProfile.role === 'admin'}
+                onUpdateSyllabus={(syllabus) =>
+                  setPortalState((prev) => ({ ...prev, syllabus }))
+                }
+                onUpdateLessons={(lessonPlans) =>
+                  setPortalState((prev) => ({ ...prev, lessonPlans }))
+                }
+                onUpdateOnlineClasses={(onlineClasses) =>
+                  setPortalState((prev) => ({ ...prev, onlineClasses }))
+                }
+                onUpdateMcq={(mcqQuestions) =>
+                  setPortalState((prev) => ({ ...prev, mcqQuestions }))
+                }
+                onUpdateEvents={(events) =>
+                  setPortalState((prev) => ({ ...prev, events }))
+                }
+                onNotify={showToast}
+              />
+            )}
+
+            {activePage === 'attendance' && (
+              <AttendanceManagementView
+                settings={settings}
                 portalState={portalState}
                 canManage={
                   callerIsSuperAdmin ||
                   activeProfile.role === 'admin' ||
                   activeProfile.role === 'accountant'
                 }
+                onUpdateAttendance={(attendance) =>
+                  setPortalState((prev) => ({ ...prev, attendance }))
+                }
+                onAddSmsLog={(sms) =>
+                  setPortalState((prev) => ({ ...prev, smsLogs: [sms, ...prev.smsLogs] }))
+                }
+                onMarkSmsSent={(smsId) =>
+                  setPortalState((prev) => ({
+                    ...prev,
+                    smsLogs: prev.smsLogs.map((s) =>
+                      s.id === smsId ? { ...s, status: 'কপি/প্রেরিত' } : s,
+                    ),
+                  }))
+                }
+                onNotify={showToast}
+              />
+            )}
+
+            {activePage === 'campus' && (
+              <CampusManagementView
+                portalState={portalState}
+                canManage={callerIsSuperAdmin || activeProfile.role === 'admin'}
                 onUpdateStudents={(students) =>
                   setPortalState((prev) => ({ ...prev, students }))
                 }
@@ -2405,6 +3077,33 @@ export default function App() {
                   monthly: monthlyData.length,
                   construction: constructionData.length,
                 }}
+                portalCounts={countPortalRecords(portalState)}
+                lastSavedAt={cloudLastSavedAt || lastPortalSavedAt}
+                storageProtected={storageProtected || Boolean(cloudUser && cloudSyncStatus === 'synced')}
+                cloudSyncSection={
+                  <CloudSyncCard
+                    cloudUserEmail={cloudUser?.email || null}
+                    cloudUserName={cloudUser?.displayName || null}
+                    cloudRole={cloudRole}
+                    cloudSyncStatus={cloudSyncStatus}
+                    cloudLastSavedAt={cloudLastSavedAt}
+                    cloudRevision={cloudRevision}
+                    cloudError={cloudError}
+                    isOnline={isOnline}
+                    onConnectGoogle={handleConnectCloudGoogle}
+                    onSyncPushNow={() => {
+                      void pushAllToCloud('ম্যানুয়াল ক্লাউড সংরক্ষণ').then((ok) => {
+                        if (ok) showToast('সব তথ্য সফলভাবে ক্লাউডে সংরক্ষিত হয়েছে।');
+                      });
+                    }}
+                    onPullFromCloud={() => {
+                      void pullFromCloud(false).then(() => {
+                        showToast('ক্লাউড থেকে সর্বশেষ তথ্য আনা হয়েছে।', 'info');
+                      });
+                    }}
+                    onDisconnect={() => void handleDisconnectCloud()}
+                  />
+                }
                 localMigrationCounts={localMigrationCounts}
                 isSupabaseMode={isSupabaseMode}
                 canWrite={callerIsSuperAdmin || canRestoreBackup}
@@ -2438,7 +3137,7 @@ export default function App() {
           <footer className="border-t border-slate-200 bg-white px-4 sm:px-8 py-3 text-xs text-slate-500 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 mb-16 lg:mb-0">
             <span>{settings.institutionName || INSTITUTION.name}</span>
             <span>
-              সফটওয়্যার সহায়তা: {INSTITUTION.developerName} ({INSTITUTION.developerPhone})
+              ডেভেলপমেন্ট ও সিস্টেম ডিজাইন: {INSTITUTION.developerName} ({INSTITUTION.developerPhone})
             </span>
           </footer>
         </div>

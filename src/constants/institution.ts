@@ -15,8 +15,8 @@ export const INSTITUTION = {
   mobile: '০১৭১২-৭০০১০৩',
   office: '০১৭৭৪২৬২৯৬৫',
   contactLine: 'মোবাইল: ০১৭১২-৭০০১০৩ | অফিস: ০১৭৭৪২৬২৯৬৫',
-  developerName: 'মোঃ রুহুল আমীন',
-  developerPhone: '০১৭৭৪২৬২৯৬৫',
+  developerName: 'মাওলানা রুহুল আমীন',
+  developerPhone: '০১৭৭৪-২৬২৯৬৫',
   defaultNotice:
     'মাদ্রাসার আয়-ব্যয়ের হিসাব নিয়মিত সংরক্ষণ করুন এবং প্রতি সপ্তাহে একবার ব্যাকআপ ফাইল নিরাপদে সংরক্ষণ করুন।',
   logo: '/madrasah-logo.png',

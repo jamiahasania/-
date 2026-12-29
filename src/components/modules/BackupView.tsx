@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useRef, type ReactNode } from 'react';
 import {
   Building2,
   CloudUpload,
@@ -19,6 +19,23 @@ interface BackupViewProps {
     monthly: number;
     construction: number;
   };
+  portalCounts?: {
+    students: number;
+    admissions: number;
+    teachers: number;
+    payroll: number;
+    routineSlots: number;
+    syllabus: number;
+    events: number;
+    attendance: number;
+    smsLogs: number;
+    gallery: number;
+    notices: number;
+    totalCampusRecords: number;
+  };
+  lastSavedAt?: string | null;
+  storageProtected?: boolean;
+  cloudSyncSection?: ReactNode;
   localMigrationCounts: {
     income: number;
     expense: number;
@@ -42,6 +59,10 @@ interface BackupViewProps {
 
 export function BackupView({
   counts,
+  portalCounts,
+  lastSavedAt,
+  storageProtected = false,
+  cloudSyncSection,
   localMigrationCounts,
   isSupabaseMode,
   canWrite,
@@ -75,6 +96,8 @@ export function BackupView({
         subtitle="পূর্বের JSON ব্যাকআপ ফাইলের সাথে ১০০% সামঞ্জস্যপূর্ণ। লোকাল ডেটা নিরাপদে কেন্দ্রীয় ডেটাবেজে স্থানান্তর করুন।"
       />
 
+      {cloudSyncSection}
+
       {/* Current Record Stats */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
         <div className="rounded-xl border border-slate-200 bg-white p-4">
@@ -102,6 +125,69 @@ export function BackupView({
           </div>
         </div>
       </div>
+
+      {/* Full Campus & Academic Persistence Summary */}
+      {portalCounts && (
+        <div className="rounded-xl border border-emerald-200 bg-white p-5 space-y-3">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-slate-100 pb-3">
+            <div>
+              <h2 className="text-sm font-bold text-slate-900">
+                স্থায়ীভাবে সংরক্ষিত সব তথ্য ({toBnDigits(portalCounts.totalCampusRecords)} টি একাডেমিক ও ক্যাম্পাস রেকর্ড)
+              </h2>
+              <p className="text-xs text-slate-500 mt-0.5">
+                {isSupabaseMode
+                  ? 'ক্লাউড (Supabase) ও অফলাইন হাই-ক্যাপাসিটি IndexedDB স্টোরেজে স্বয়ংক্রিয়ভাবে সংরক্ষিত হচ্ছে।'
+                  : storageProtected
+                    ? 'ব্রাউজারের সুরক্ষিত হাই-ক্যাপাসিটি IndexedDB স্টোরেজে স্থায়ীভাবে সংরক্ষিত হচ্ছে (বড় ছবি ও হাজারো রেকর্ড নিরাপদ)।'
+                    : 'হাই-ক্যাপাসিটি IndexedDB স্টোরেজে স্বয়ংক্রিয়ভাবে সংরক্ষিত হচ্ছে।'}
+              </p>
+            </div>
+            {lastSavedAt && (
+              <div className="text-xs font-semibold text-emerald-800 tabular-nums shrink-0">
+                সর্বশেষ সংরক্ষণ: {new Date(lastSavedAt).toLocaleString('bn-BD')}
+              </div>
+            )}
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 text-xs">
+            <div className="rounded-lg bg-slate-50 p-2.5">
+              <div className="text-slate-500">শিক্ষার্থী</div>
+              <div className="font-bold text-slate-900 text-sm tabular-nums mt-0.5">
+                {toBnDigits(portalCounts.students)} জন
+              </div>
+            </div>
+            <div className="rounded-lg bg-slate-50 p-2.5">
+              <div className="text-slate-500">ভর্তি আবেদন</div>
+              <div className="font-bold text-slate-900 text-sm tabular-nums mt-0.5">
+                {toBnDigits(portalCounts.admissions)} টি
+              </div>
+            </div>
+            <div className="rounded-lg bg-slate-50 p-2.5">
+              <div className="text-slate-500">শিক্ষক ও স্টাফ</div>
+              <div className="font-bold text-slate-900 text-sm tabular-nums mt-0.5">
+                {toBnDigits(portalCounts.teachers)} জন
+              </div>
+            </div>
+            <div className="rounded-lg bg-slate-50 p-2.5">
+              <div className="text-slate-500">রুটিন ও সিলেবাস</div>
+              <div className="font-bold text-slate-900 text-sm tabular-nums mt-0.5">
+                {toBnDigits(portalCounts.routineSlots + portalCounts.syllabus)} টি
+              </div>
+            </div>
+            <div className="rounded-lg bg-slate-50 p-2.5">
+              <div className="text-slate-500">উপস্থিতি ও SMS</div>
+              <div className="font-bold text-slate-900 text-sm tabular-nums mt-0.5">
+                {toBnDigits(portalCounts.attendance + portalCounts.smsLogs)} টি
+              </div>
+            </div>
+            <div className="rounded-lg bg-slate-50 p-2.5">
+              <div className="text-slate-500">গ্যালারি ও নোটিশ</div>
+              <div className="font-bold text-slate-900 text-sm tabular-nums mt-0.5">
+                {toBnDigits(portalCounts.gallery + portalCounts.notices + portalCounts.events)} টি
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Interactive JSON Migration & Reconciliation Banner */}
       {allowRestore && onOpenMigration && (
@@ -171,10 +257,10 @@ export function BackupView({
             </div>
             <div>
               <h2 className="text-base font-bold text-slate-900">
-                সম্পূর্ণ মাদ্রাসা হিসাব (JSON ব্যাকআপ v3)
+                সব তথ্যের পূর্ণাঙ্গ ব্যাকআপ (JSON ব্যাকআপ v4)
               </h2>
               <p className="text-xs text-slate-600 mt-1 leading-relaxed">
-                সাধারণ আয়, ব্যয়, মাসিক হিসাব, খাত, সেটিংস এবং নির্মাণ হিসাবসহ সম্পূর্ণ ডাটাবেজ একসাথে ডাউনলোড বা রিস্টোর করুন।
+                আয়, ব্যয়, মাসিক হিসাব, নির্মাণ তহবিল, খাত, সেটিংস এবং স্টুডেন্ট, ভর্তি আবেদন, শিক্ষক, পে-রোল, রুটিন, সিলেবাস, উপস্থিতি, SMS, গ্যালারি, সাফল্য ও নোটিশসহ ১০০% তথ্য এক ফাইলে সংরক্ষণ ও রিস্টোর করুন। (পুরোনো v1–v3 ব্যাকআপও সম্পূর্ণ সমর্থিত।)
               </p>
             </div>
           </div>

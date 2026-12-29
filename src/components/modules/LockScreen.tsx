@@ -1,37 +1,95 @@
-import { useState } from 'react';
-import { Eye, EyeOff, Landmark, Lock, LogIn, MapPin, Phone } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import {
+  ArrowLeft,
+  Eye,
+  EyeOff,
+  Landmark,
+  Lock,
+  LogIn,
+  MapPin,
+  Phone,
+  ShieldCheck,
+} from 'lucide-react';
 import { INSTITUTION } from '../../constants/institution';
 import type { InstitutionSettings, UserAccount } from '../../types/accounting';
+
+const MAX_FAILED_ATTEMPTS = 5;
+const LOCKOUT_SECONDS = 30;
 
 interface LockScreenProps {
   settings: InstitutionSettings;
   users: UserAccount[];
   onUnlock: (user: UserAccount) => void;
+  onBackToPublic?: () => void;
 }
 
-export function LockScreen({ settings, users, onUnlock }: LockScreenProps) {
-  const [username, setUsername] = useState('admin');
+export function LockScreen({
+  settings,
+  users,
+  onUnlock,
+  onBackToPublic,
+}: LockScreenProps) {
+  const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [logoError, setLogoError] = useState(false);
+  const [failedAttempts, setFailedAttempts] = useState(0);
+  const [lockUntil, setLockUntil] = useState<number>(0);
+  const [remainingSec, setRemainingSec] = useState(0);
+
+  useEffect(() => {
+    if (!lockUntil) {
+      setRemainingSec(0);
+      return;
+    }
+    const tick = () => {
+      const left = Math.max(0, Math.ceil((lockUntil - Date.now()) / 1000));
+      setRemainingSec(left);
+      if (left === 0) {
+        setLockUntil(0);
+        setFailedAttempts(0);
+        setError('');
+      }
+    };
+    tick();
+    const timer = window.setInterval(tick, 1000);
+    return () => window.clearInterval(timer);
+  }, [lockUntil]);
+
+  const isCooldown = remainingSec > 0;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (isCooldown) return;
     setError('');
+    const trimmedUser = username.trim().toLowerCase();
+    if (!trimmedUser || !password) {
+      setError('ইউজারনেম এবং পাসওয়ার্ড দুটিই লিখুন।');
+      return;
+    }
     const matched = users.find(
-      (u) =>
-        u.username.toLowerCase() === username.trim().toLowerCase() &&
-        u.password === password,
+      (u) => u.username.toLowerCase() === trimmedUser && u.password === password,
     );
     if (!matched) {
-      setError('ইউজারনেম বা পাসওয়ার্ড সঠিক নয়।');
+      const nextFails = failedAttempts + 1;
+      setFailedAttempts(nextFails);
+      if (nextFails >= MAX_FAILED_ATTEMPTS) {
+        setLockUntil(Date.now() + LOCKOUT_SECONDS * 1000);
+        setError(
+          `একাধিকবার ভুল তথ্য দেওয়ায় নিরাপত্তার স্বার্থে ${LOCKOUT_SECONDS} সেকেন্ডের জন্য লগইন স্থগিত করা হয়েছে।`,
+        );
+      } else {
+        setError('ইউজারনেম বা পাসওয়ার্ড সঠিক নয়।');
+      }
       return;
     }
     if (!matched.active) {
       setError('এই অ্যাকাউন্টটি নিষ্ক্রিয় রয়েছে। অ্যাডমিনের সাথে যোগাযোগ করুন।');
       return;
     }
+    setFailedAttempts(0);
+    setLockUntil(0);
     onUnlock(matched);
   };
 
@@ -90,10 +148,27 @@ export function LockScreen({ settings, users, onUnlock }: LockScreenProps) {
 
         {/* Right Local Login Form Panel */}
         <div className="md:col-span-7 p-7 sm:p-10 flex flex-col justify-center">
+          {onBackToPublic && (
+            <div className="mb-5">
+              <button
+                type="button"
+                onClick={onBackToPublic}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 hover:text-emerald-900 transition-colors cursor-pointer"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" />
+                <span>পাবলিক ওয়েবসাইটে ফিরে যান</span>
+              </button>
+            </div>
+          )}
+
           <div>
-            <h2 className="text-xl font-bold text-slate-900">হিসাব ব্যবস্থাপনায় প্রবেশ করুন</h2>
+            <div className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800 mb-2">
+              <ShieldCheck className="h-3.5 w-3.5" />
+              <span>অফিশিয়াল সংরক্ষিত এলাকা</span>
+            </div>
+            <h2 className="text-xl font-bold text-slate-900">অফিশিয়াল হিসাব ও প্রশাসন লগইন</h2>
             <p className="mt-1 text-sm text-slate-500">
-              ড্যাশবোর্ড ও লেজার খুলতে আপনার ইউজারনেম ও পাসওয়ার্ড দিন
+              ড্যাশবোর্ড, হিসাব লেজার ও অভ্যন্তরীণ ব্যবস্থাপনায় প্রবেশ করতে আপনার ইউজারনেম ও পাসওয়ার্ড দিন
             </p>
           </div>
 
@@ -101,6 +176,7 @@ export function LockScreen({ settings, users, onUnlock }: LockScreenProps) {
             {error && (
               <div className="rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-semibold text-rose-800">
                 {error}
+                {isCooldown ? ` (${remainingSec} সেকেন্ড অপেক্ষা করুন)` : ''}
               </div>
             )}
 
@@ -115,10 +191,12 @@ export function LockScreen({ settings, users, onUnlock }: LockScreenProps) {
                 id="lock-username"
                 type="text"
                 autoComplete="username"
+                autoFocus
+                disabled={isCooldown}
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
-                placeholder="admin"
-                className="w-full h-11 rounded-lg border border-slate-300 bg-white px-3.5 text-sm text-slate-900 focus:border-emerald-700 focus:outline-none transition-colors"
+                placeholder="ইউজারনেম লিখুন"
+                className="w-full h-11 rounded-lg border border-slate-300 bg-white px-3.5 text-sm text-slate-900 focus:border-emerald-700 focus:outline-none transition-colors disabled:bg-slate-50 disabled:text-slate-400"
               />
             </div>
 
@@ -133,12 +211,12 @@ export function LockScreen({ settings, users, onUnlock }: LockScreenProps) {
                 <input
                   id="lock-password"
                   type={showPassword ? 'text' : 'password'}
-                  autoFocus
                   autoComplete="current-password"
+                  disabled={isCooldown}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="পাসওয়ার্ড লিখুন"
-                  className="w-full h-11 rounded-lg border border-slate-300 bg-white pl-3.5 pr-11 text-sm text-slate-900 focus:border-emerald-700 focus:outline-none transition-colors"
+                  className="w-full h-11 rounded-lg border border-slate-300 bg-white pl-3.5 pr-11 text-sm text-slate-900 focus:border-emerald-700 focus:outline-none transition-colors disabled:bg-slate-50 disabled:text-slate-400"
                 />
                 <button
                   type="button"
@@ -153,16 +231,17 @@ export function LockScreen({ settings, users, onUnlock }: LockScreenProps) {
 
             <button
               type="submit"
-              className="w-full h-11 rounded-lg bg-emerald-800 text-sm font-semibold text-white hover:bg-emerald-900 transition-colors inline-flex items-center justify-center gap-2 cursor-pointer"
+              disabled={isCooldown}
+              className="w-full h-11 rounded-lg bg-emerald-800 text-sm font-semibold text-white hover:bg-emerald-900 transition-colors inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <LogIn className="h-4 w-4" />
-              <span>প্রবেশ করুন</span>
+              <span>{isCooldown ? `অপেক্ষা করুন (${remainingSec} সে.)` : 'প্রবেশ করুন'}</span>
             </button>
           </form>
 
           <div className="mt-6 pt-4 border-t border-slate-100 flex items-center gap-2 text-xs text-slate-500">
             <Lock className="h-3.5 w-3.5 text-emerald-700 shrink-0" />
-            <span>পূর্বনির্ধারিত অ্যাডমিন: admin / 12345</span>
+            <span>শুধুমাত্র অনুমোদিত কর্মকর্তা ও হিসাবরক্ষকগণের জন্য।</span>
           </div>
         </div>
       </div>

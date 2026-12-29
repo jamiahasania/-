@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import {
+  ArrowLeft,
   Clock,
   Eye,
   EyeOff,
@@ -23,6 +24,7 @@ interface AuthScreenProps {
   onSignIn: (email: string, password: string) => Promise<void>;
   onRefreshProfile: () => Promise<void>;
   onSignOut: () => Promise<void>;
+  onBackToPublic?: () => void;
 }
 
 export function AuthScreen({
@@ -33,6 +35,7 @@ export function AuthScreen({
   onSignIn,
   onRefreshProfile,
   onSignOut,
+  onBackToPublic,
 }: AuthScreenProps) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -103,6 +106,16 @@ export function AuthScreen({
               <span>লগআউট</span>
             </button>
           </div>
+          {onBackToPublic && (
+            <button
+              type="button"
+              onClick={onBackToPublic}
+              className="w-full h-9 rounded-lg border border-transparent text-xs font-semibold text-emerald-800 hover:bg-emerald-50 transition-colors inline-flex items-center justify-center gap-1.5 cursor-pointer"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              <span>পাবলিক ওয়েবসাইটে ফিরে যান</span>
+            </button>
+          )}
         </div>
       </div>
     );
@@ -159,10 +172,22 @@ export function AuthScreen({
 
         {/* Right Sign-In Form Panel */}
         <div className="md:col-span-7 p-7 sm:p-10 flex flex-col justify-center">
+          {onBackToPublic && (
+            <div className="mb-5">
+              <button
+                type="button"
+                onClick={onBackToPublic}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 hover:text-emerald-900 transition-colors cursor-pointer"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" />
+                <span>পাবলিক ওয়েবসাইটে ফিরে যান</span>
+              </button>
+            </div>
+          )}
           <div>
-            <h2 className="text-xl font-bold text-slate-900">কেন্দ্রীয় ক্লাউড লগইন</h2>
+            <h2 className="text-xl font-bold text-slate-900">অফিশিয়াল ক্লাউড লগইন</h2>
             <p className="mt-1 text-sm text-slate-500">
-              হিসাব খাতায় প্রবেশ করতে আপনার অনুমোদিত ইমেইল ও পাসওয়ার্ড দিন
+              হিসাব খাতা ও প্রশাসনিক প্যানেলে প্রবেশ করতে অনুমোদিত ইমেইল ও পাসওয়ার্ড দিন
             </p>
           </div>
 

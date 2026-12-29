@@ -2,11 +2,14 @@ import { useEffect, useState } from 'react';
 import {
   ArrowDownLeft,
   ArrowUpRight,
+  BookOpenCheck,
   Building2,
   CalendarClock,
+  CalendarDays,
   CloudUpload,
   DatabaseBackup,
   FileSpreadsheet,
+  Fingerprint,
   FolderCog,
   GraduationCap,
   History,
@@ -17,6 +20,7 @@ import {
   ReceiptText,
   Settings,
   ShieldCheck,
+  UserCheck,
   Users,
   X,
 } from 'lucide-react';
@@ -39,10 +43,15 @@ interface NavGroup {
 
 export const SIDEBAR_GROUPS: NavGroup[] = [
   {
-    title: 'প্রতিষ্ঠান ও ক্যাম্পাস',
+    title: 'প্রতিষ্ঠান ও একাডেমিক',
     items: [
       { id: 'portal', label: 'পরিচিতি, গ্যালারি ও সাফল্য', icon: Images, accent: 'emerald' },
-      { id: 'campus', label: 'ছাত্র ও শিক্ষক ব্যবস্থাপনা', icon: GraduationCap },
+      { id: 'students', label: 'স্টুডেন্ট ম্যানেজমেন্ট', icon: GraduationCap, accent: 'emerald' },
+      { id: 'staff', label: 'টিচার ও স্টাফ', icon: UserCheck },
+      { id: 'routine', label: 'ক্লাস রুটিন ও প্রক্সি', icon: CalendarDays },
+      { id: 'academics', label: 'সিলেবাস ও পাঠ পরিকল্পনা', icon: BookOpenCheck },
+      { id: 'attendance', label: 'উপস্থিতি (Attendance)', icon: Fingerprint },
+      { id: 'campus', label: 'নোটিশ ও দ্রুত তালিকা', icon: Users },
     ],
   },
   {
@@ -103,8 +112,13 @@ export const SIDEBAR_GROUPS: NavGroup[] = [
 ];
 
 export const PAGE_TITLES: Record<NavPageId, { title: string; group: string }> = {
-  portal: { title: 'পরিচিতি, গ্যালারি ও সাফল্য', group: 'প্রতিষ্ঠান ও ক্যাম্পাস' },
-  campus: { title: 'ছাত্র ও শিক্ষক ব্যবস্থাপনা', group: 'প্রতিষ্ঠান ও ক্যাম্পাস' },
+  portal: { title: 'পরিচিতি, গ্যালারি ও সাফল্য', group: 'প্রতিষ্ঠান ও একাডেমিক' },
+  students: { title: 'স্টুডেন্ট ম্যানেজমেন্ট', group: 'প্রতিষ্ঠান ও একাডেমিক' },
+  staff: { title: 'টিচার ও স্টাফ ম্যানেজমেন্ট', group: 'প্রতিষ্ঠান ও একাডেমিক' },
+  routine: { title: 'ক্লাস রুটিন ও প্রক্সি', group: 'প্রতিষ্ঠান ও একাডেমিক' },
+  academics: { title: 'সিলেবাস ও পাঠ পরিকল্পনা', group: 'প্রতিষ্ঠান ও একাডেমিক' },
+  attendance: { title: 'উপস্থিতি (Attendance)', group: 'প্রতিষ্ঠান ও একাডেমিক' },
+  campus: { title: 'নোটিশ ও দ্রুত তালিকা', group: 'প্রতিষ্ঠান ও একাডেমিক' },
   dashboard: { title: 'ড্যাশবোর্ড', group: 'হিসাব পরিচালনা' },
   income: { title: 'আয় ব্যবস্থাপনা', group: 'হিসাব পরিচালনা' },
   expense: { title: 'ব্যয় ব্যবস্থাপনা', group: 'হিসাব পরিচালনা' },

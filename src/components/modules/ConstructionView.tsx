@@ -123,6 +123,10 @@ export function ConstructionView({
 
   // Report state
   const [reportMode, setReportMode] = useState<ConstructionReportMode>('all');
+  const [reportCategory, setReportCategory] = useState<'both' | 'income' | 'expense'>('both');
+  const [reportPeriodScope, setReportPeriodScope] = useState<'all' | 'date' | 'month' | 'year'>(
+    'all',
+  );
   const [reportSector, setReportSector] = useState('all');
   const [reportMonth, setReportMonth] = useState(todayIso().slice(0, 7));
   const [reportYear, setReportYear] = useState(String(new Date().getFullYear()));
@@ -219,31 +223,84 @@ export function ConstructionView({
     return filteredLedger.slice(start, start + pageSize);
   }, [filteredLedger, page, pageSize]);
 
-  // Report computations
+  const effectiveConCat: 'both' | 'income' | 'expense' =
+    reportMode === 'income' ? 'income' : reportMode === 'expense' ? 'expense' : reportCategory;
+
+  const activeConPeriodScope: 'all' | 'date' | 'month' | 'year' =
+    reportMode === 'date'
+      ? 'date'
+      : reportMode === 'month'
+        ? 'month'
+        : reportMode === 'year'
+          ? 'year'
+          : reportPeriodScope;
+
+  const handleReportModeChange = (nextMode: ConstructionReportMode) => {
+    setReportMode(nextMode);
+    if (nextMode === 'income') setReportCategory('income');
+    else if (nextMode === 'expense') setReportCategory('expense');
+    if (nextMode === 'date') setReportPeriodScope('date');
+    else if (nextMode === 'month') setReportPeriodScope('month');
+    else if (nextMode === 'year') setReportPeriodScope('year');
+    else if (nextMode === 'all') setReportPeriodScope('all');
+  };
+
+  const resetReportFilters = () => {
+    if (reportMode !== 'income' && reportMode !== 'expense') setReportCategory('both');
+    setReportSector('all');
+    setReportPeriodScope(
+      reportMode === 'date'
+        ? 'date'
+        : reportMode === 'month'
+          ? 'month'
+          : reportMode === 'year'
+            ? 'year'
+            : 'all',
+    );
+  };
+
+  const hasConReportFilters =
+    reportSector !== 'all' ||
+    (reportMode !== 'income' && reportMode !== 'expense' && reportCategory !== 'both') ||
+    (reportMode !== 'date' &&
+      reportMode !== 'month' &&
+      reportMode !== 'year' &&
+      reportPeriodScope !== 'all');
+
+  // Report computations (strictly filtered by category + sector + period)
   const reportFiltered = useMemo(() => {
     return records.filter((r) => {
-      if (reportMode === 'income' && r.type !== 'income') return false;
-      if (reportMode === 'expense' && r.type !== 'expense') return false;
-      if (reportMode === 'date') {
+      if (effectiveConCat === 'income' && r.type !== 'income') return false;
+      if (effectiveConCat === 'expense' && r.type !== 'expense') return false;
+      if (activeConPeriodScope === 'date') {
         if (repFromDate && r.date < repFromDate) return false;
         if (repToDate && r.date > repToDate) return false;
       }
-      if (reportMode === 'month' && reportMonth && !r.date.startsWith(reportMonth)) {
-        return false;
-      }
-      if (reportMode === 'year' && reportYear && !r.date.startsWith(toEnDigits(reportYear))) {
+      if (activeConPeriodScope === 'month' && reportMonth && !r.date.startsWith(reportMonth)) {
         return false;
       }
       if (
-        (reportMode === 'sector' || reportMode === 'sectorCombined') &&
-        reportSector !== 'all' &&
-        r.sector !== reportSector
+        activeConPeriodScope === 'year' &&
+        reportYear &&
+        !r.date.startsWith(toEnDigits(reportYear))
       ) {
+        return false;
+      }
+      if (reportSector !== 'all' && r.sector !== reportSector) {
         return false;
       }
       return true;
     });
-  }, [records, reportMode, reportSector, reportMonth, reportYear, repFromDate, repToDate]);
+  }, [
+    records,
+    effectiveConCat,
+    activeConPeriodScope,
+    reportSector,
+    reportMonth,
+    reportYear,
+    repFromDate,
+    repToDate,
+  ]);
 
   const reportTotals = useMemo(() => {
     const inc = reportFiltered
@@ -269,43 +326,58 @@ export function ConstructionView({
   }, [reportFiltered]);
 
   const activePrintSpec = useMemo<PrintSpec>(() => {
-    let sub = REPORT_LABELS[reportMode];
-    if (reportMode === 'date') {
-      sub = `সময়কাল: ${formatDateBn(repFromDate)} থেকে ${formatDateBn(repToDate)}`;
-    } else if (reportMode === 'month') {
+    const subParts: string[] = [];
+    if (reportSector !== 'all') subParts.push(`খাত: ${reportSector}`);
+    if (activeConPeriodScope === 'date') {
+      subParts.push(`সময়কাল: ${formatDateBn(repFromDate)} থেকে ${formatDateBn(repToDate)}`);
+    } else if (activeConPeriodScope === 'month' && reportMonth) {
       const [y, m] = reportMonth.split('-');
       const mName = BENGALI_MONTHS[Number(m) - 1] || m;
-      sub = `মাস: ${mName} ${toBnDigits(y)}`;
-    } else if (reportMode === 'year') {
-      sub = `সন: ${toBnDigits(reportYear)}`;
-    } else if (
-      (reportMode === 'sector' || reportMode === 'sectorCombined') &&
-      reportSector !== 'all'
-    ) {
-      sub = `খাত: ${reportSector}`;
+      subParts.push(`মাস: ${mName} ${toBnDigits(y)}`);
+    } else if (activeConPeriodScope === 'year' && reportYear) {
+      subParts.push(`সন: ${toBnDigits(reportYear)}`);
     }
+    const sub = subParts.length ? subParts.join(' · ') : REPORT_LABELS[reportMode];
+    const sectorPrefix = reportSector !== 'all' ? `${reportSector} খাতের ` : '';
 
     if (reportMode === 'sectorCombined') {
+      const title =
+        effectiveConCat === 'expense'
+          ? `${sectorPrefix}নির্মাণ ব্যয়ের খাতভিত্তিক সারসংক্ষেপ`
+          : effectiveConCat === 'income'
+            ? `${sectorPrefix}নির্মাণ আয়ের খাতভিত্তিক সারসংক্ষেপ`
+            : `${sectorPrefix}নির্মাণ খাতভিত্তিক সমন্বিত আয়-ব্যয় সারসংক্ষেপ`;
       return {
         kind: 'construction-sector-combined',
-        title: 'নির্মাণ খাতভিত্তিক সমন্বিত আয়-ব্যয় সারসংক্ষেপ',
+        title,
         subtitle: sub,
+        category: effectiveConCat,
         rows: sectorCombinedRows,
         totalIncome: reportTotals.inc,
         totalExpense: reportTotals.exp,
       };
     }
 
+    const title =
+      effectiveConCat === 'expense'
+        ? `${sectorPrefix}নির্মাণ ব্যয়ের হিসাব বিবরণী`
+        : effectiveConCat === 'income'
+          ? `${sectorPrefix}নির্মাণ আয়ের হিসাব বিবরণী`
+          : `${sectorPrefix}${REPORT_LABELS[reportMode]}`;
+
     return {
       kind: 'construction-detailed',
-      title: REPORT_LABELS[reportMode],
+      title,
       subtitle: sub,
+      category: effectiveConCat,
       rows: reportFiltered,
       totalIncome: reportTotals.inc,
       totalExpense: reportTotals.exp,
     };
   }, [
     reportMode,
+    effectiveConCat,
+    activeConPeriodScope,
     repFromDate,
     repToDate,
     reportMonth,
@@ -317,16 +389,50 @@ export function ConstructionView({
   ]);
 
   const handleExportCsv = () => {
+    const sectorTag = reportSector !== 'all' ? `_${reportSector.replace(/\s+/g, '_')}` : '';
+
     if (reportMode === 'sectorCombined') {
+      if (effectiveConCat === 'expense') {
+        exportCsv(
+          `Madrasah_Construction_Expense_Sector${sectorTag}.csv`,
+          ['নির্মাণ খাত', 'এন্ট্রি', 'মোট ব্যয় (৳)'],
+          sectorCombinedRows.map((r) => [r.sector, r.count, r.expense]),
+        );
+        return;
+      }
+      if (effectiveConCat === 'income') {
+        exportCsv(
+          `Madrasah_Construction_Income_Sector${sectorTag}.csv`,
+          ['নির্মাণ খাত', 'এন্ট্রি', 'মোট আয় (৳)'],
+          sectorCombinedRows.map((r) => [r.sector, r.count, r.income]),
+        );
+        return;
+      }
       exportCsv(
-        'Madrasah_Construction_Sector_Summary.csv',
+        `Madrasah_Construction_Sector_Summary${sectorTag}.csv`,
         ['নির্মাণ খাত', 'এন্ট্রি', 'মোট আয়', 'মোট ব্যয়', 'অবশিষ্ট'],
         sectorCombinedRows.map((r) => [r.sector, r.count, r.income, r.expense, r.income - r.expense]),
       );
       return;
     }
+    if (effectiveConCat === 'expense') {
+      exportCsv(
+        `Madrasah_Construction_Expense${sectorTag}_${todayIso()}.csv`,
+        ['তারিখ', 'নির্মাণ খাত', 'ব্যক্তি / ঠিকাদার', 'বিবরণ', 'ব্যয়ের পরিমাণ (৳)'],
+        reportFiltered.map((r) => [r.date, r.sector, r.person, r.note, r.amount]),
+      );
+      return;
+    }
+    if (effectiveConCat === 'income') {
+      exportCsv(
+        `Madrasah_Construction_Income${sectorTag}_${todayIso()}.csv`,
+        ['তারিখ', 'নির্মাণ খাত', 'দাতা / উৎস', 'বিবরণ', 'আয়ের পরিমাণ (৳)'],
+        reportFiltered.map((r) => [r.date, r.sector, r.person, r.note, r.amount]),
+      );
+      return;
+    }
     exportCsv(
-      `Madrasah_Construction_Report_${todayIso()}.csv`,
+      `Madrasah_Construction_Report${sectorTag}_${todayIso()}.csv`,
       ['তারিখ', 'ধরন', 'নির্মাণ খাত', 'ব্যক্তি / ঠিকাদার', 'বিবরণ', 'পরিমাণ (৳)'],
       reportFiltered.map((r) => [
         r.date,
@@ -722,7 +828,7 @@ export function ConstructionView({
                 <button
                   key={mode}
                   type="button"
-                  onClick={() => setReportMode(mode)}
+                  onClick={() => handleReportModeChange(mode)}
                   className={`h-9 rounded-lg px-3 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                     reportMode === mode
                       ? 'bg-amber-700 text-white'
@@ -734,66 +840,117 @@ export function ConstructionView({
               ))}
             </div>
 
-            <div className="flex flex-wrap items-end justify-between gap-3 border-t border-slate-100 pt-3">
-              <div className="flex flex-wrap items-end gap-3">
-                {reportMode === 'date' && (
-                  <>
-                    <div>
-                      <label className="block text-xs font-medium text-slate-600 mb-1">
-                        শুরুর তারিখ
-                      </label>
-                      <BengaliDateInput value={repFromDate} onChange={setRepFromDate} />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-medium text-slate-600 mb-1">
-                        শেষ তারিখ
-                      </label>
-                      <BengaliDateInput value={repToDate} onChange={setRepToDate} />
-                    </div>
-                  </>
-                )}
-                {reportMode === 'month' && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 border-t border-slate-100 pt-3">
+              {reportMode !== 'income' && reportMode !== 'expense' && (
+                <div>
+                  <label className="block text-xs font-medium text-slate-600 mb-1">
+                    হিসাবের ধরন
+                  </label>
+                  <select
+                    value={reportCategory}
+                    onChange={(e) =>
+                      setReportCategory(e.target.value as 'both' | 'income' | 'expense')
+                    }
+                    className="w-full h-10 rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900"
+                  >
+                    <option value="both">আয় ও ব্যয় (সমন্বিত)</option>
+                    <option value="income">শুধু নির্মাণ আয়</option>
+                    <option value="expense">শুধু নির্মাণ ব্যয়</option>
+                  </select>
+                </div>
+              )}
+
+              <div>
+                <label className="block text-xs font-medium text-slate-600 mb-1">
+                  খাত নির্বাচন
+                </label>
+                <select
+                  value={reportSector}
+                  onChange={(e) => setReportSector(e.target.value)}
+                  className="w-full h-10 rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900"
+                >
+                  <option value="all">সকল নির্মাণ খাত</option>
+                  {sectors.map((s) => (
+                    <option key={s} value={s}>
+                      {s}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {reportMode !== 'date' && reportMode !== 'month' && reportMode !== 'year' && (
+                <div>
+                  <label className="block text-xs font-medium text-slate-600 mb-1">সময়কাল</label>
+                  <select
+                    value={reportPeriodScope}
+                    onChange={(e) =>
+                      setReportPeriodScope(e.target.value as 'all' | 'date' | 'month' | 'year')
+                    }
+                    className="w-full h-10 rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900"
+                  >
+                    <option value="all">সব সময়</option>
+                    <option value="date">নির্দিষ্ট তারিখ সীমা</option>
+                    <option value="month">নির্দিষ্ট মাস</option>
+                    <option value="year">নির্দিষ্ট বছর</option>
+                  </select>
+                </div>
+              )}
+
+              {activeConPeriodScope === 'date' && (
+                <>
                   <div>
                     <label className="block text-xs font-medium text-slate-600 mb-1">
-                      মাস নির্বাচন
+                      শুরুর তারিখ
                     </label>
-                    <input
-                      type="month"
-                      value={reportMonth}
-                      onChange={(e) => setReportMonth(e.target.value)}
-                      className="h-10 rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900"
-                    />
+                    <BengaliDateInput value={repFromDate} onChange={setRepFromDate} />
                   </div>
-                )}
-                {reportMode === 'year' && (
-                  <div>
-                    <label className="block text-xs font-medium text-slate-600 mb-1">সন</label>
-                    <input
-                      type="text"
-                      value={reportYear}
-                      onChange={(e) => setReportYear(e.target.value)}
-                      className="h-10 w-32 rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 tabular-nums"
-                    />
-                  </div>
-                )}
-                {(reportMode === 'sector' || reportMode === 'sectorCombined') && (
                   <div>
                     <label className="block text-xs font-medium text-slate-600 mb-1">
-                      খাত নির্বাচন
+                      শেষ তারিখ
                     </label>
-                    <select
-                      value={reportSector}
-                      onChange={(e) => setReportSector(e.target.value)}
-                      className="h-10 rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900"
-                    >
-                      <option value="all">সকল নির্মাণ খাত</option>
-                      {sectors.map((s) => (
-                        <option key={s} value={s}>
-                          {s}
-                        </option>
-                      ))}
-                    </select>
+                    <BengaliDateInput value={repToDate} onChange={setRepToDate} />
                   </div>
+                </>
+              )}
+
+              {activeConPeriodScope === 'month' && (
+                <div>
+                  <label className="block text-xs font-medium text-slate-600 mb-1">
+                    মাস নির্বাচন
+                  </label>
+                  <input
+                    type="month"
+                    value={reportMonth}
+                    onChange={(e) => setReportMonth(e.target.value)}
+                    className="w-full h-10 rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900"
+                  />
+                </div>
+              )}
+
+              {activeConPeriodScope === 'year' && (
+                <div>
+                  <label className="block text-xs font-medium text-slate-600 mb-1">সন</label>
+                  <input
+                    type="text"
+                    value={reportYear}
+                    onChange={(e) => setReportYear(e.target.value)}
+                    className="w-full h-10 rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 tabular-nums"
+                  />
+                </div>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3">
+              <div className="flex items-center gap-2">
+                {hasConReportFilters && (
+                  <button
+                    type="button"
+                    onClick={resetReportFilters}
+                    className="inline-flex h-8 items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+                  >
+                    <RotateCcw className="h-3 w-3" />
+                    <span>ফিল্টার রিসেট</span>
+                  </button>
                 )}
               </div>
 
@@ -841,6 +998,70 @@ export function ConstructionView({
             </div>
           </div>
 
+          {/* Filtered Report Summary Strip */}
+          <div className="rounded-xl border border-slate-200 bg-white overflow-hidden">
+            {effectiveConCat === 'expense' ? (
+              <div className="grid grid-cols-1 sm:grid-cols-2 divide-y sm:divide-y-0 sm:divide-x divide-slate-200">
+                <div className="p-4">
+                  <div className="text-xs font-medium text-slate-500">
+                    {reportSector !== 'all'
+                      ? `${reportSector} খাতের মোট নির্মাণ ব্যয়`
+                      : 'রিপোর্ট অনুযায়ী মোট নির্মাণ ব্যয়'}
+                  </div>
+                  <div className="mt-1 text-xl font-bold text-rose-700 tabular-nums">
+                    {formatTaka(reportTotals.exp)}
+                  </div>
+                </div>
+                <div className="p-4 bg-rose-50/40">
+                  <div className="text-xs font-semibold text-rose-900">মোট ব্যয়ের রেকর্ড</div>
+                  <div className="mt-1 text-xl font-bold text-rose-900 tabular-nums">
+                    {toBnDigits(reportFiltered.length)} টি
+                  </div>
+                </div>
+              </div>
+            ) : effectiveConCat === 'income' ? (
+              <div className="grid grid-cols-1 sm:grid-cols-2 divide-y sm:divide-y-0 sm:divide-x divide-slate-200">
+                <div className="p-4">
+                  <div className="text-xs font-medium text-slate-500">
+                    {reportSector !== 'all'
+                      ? `${reportSector} খাতের মোট নির্মাণ আয়`
+                      : 'রিপোর্ট অনুযায়ী মোট নির্মাণ আয়'}
+                  </div>
+                  <div className="mt-1 text-xl font-bold text-emerald-700 tabular-nums">
+                    {formatTaka(reportTotals.inc)}
+                  </div>
+                </div>
+                <div className="p-4 bg-emerald-50/40">
+                  <div className="text-xs font-semibold text-emerald-900">মোট আয়ের রেকর্ড</div>
+                  <div className="mt-1 text-xl font-bold text-emerald-900 tabular-nums">
+                    {toBnDigits(reportFiltered.length)} টি
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-slate-200">
+                <div className="p-4">
+                  <div className="text-xs font-medium text-slate-500">রিপোর্ট অনুযায়ী মোট নির্মাণ আয়</div>
+                  <div className="mt-1 text-xl font-bold text-emerald-700 tabular-nums">
+                    {formatTaka(reportTotals.inc)}
+                  </div>
+                </div>
+                <div className="p-4">
+                  <div className="text-xs font-medium text-slate-500">রিপোর্ট অনুযায়ী মোট নির্মাণ ব্যয়</div>
+                  <div className="mt-1 text-xl font-bold text-rose-700 tabular-nums">
+                    {formatTaka(reportTotals.exp)}
+                  </div>
+                </div>
+                <div className="p-4 bg-amber-50/50">
+                  <div className="text-xs font-semibold text-amber-950">নির্মাণ নিট স্থিতি</div>
+                  <div className="mt-1 text-xl font-bold text-amber-900 tabular-nums">
+                    {formatTaka(reportTotals.bal)}
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+
           {viewMode === 'a4' ? (
             <div className="overflow-auto rounded-xl border border-slate-200 bg-slate-200/70 p-4 sm:p-6">
               <div className="space-y-6 [&>.a4-sheet]:shadow-lg [&>.a4-sheet]:border [&>.a4-sheet]:border-slate-300">
@@ -860,69 +1081,168 @@ export function ConstructionView({
                       <tr className="border-b border-slate-200 bg-amber-50/70 text-xs font-semibold text-amber-950">
                         <th className="px-4 py-3 text-left">নির্মাণ খাত</th>
                         <th className="px-4 py-3 text-center">এন্ট্রি</th>
-                        <th className="px-4 py-3 text-right">মোট আয়</th>
-                        <th className="px-4 py-3 text-right">মোট ব্যয়</th>
-                        <th className="px-4 py-3 text-right">অবশিষ্ট</th>
+                        {effectiveConCat !== 'expense' && (
+                          <th className="px-4 py-3 text-right">মোট আয় (৳)</th>
+                        )}
+                        {effectiveConCat !== 'income' && (
+                          <th className="px-4 py-3 text-right">মোট ব্যয় (৳)</th>
+                        )}
+                        {effectiveConCat === 'both' && (
+                          <th className="px-4 py-3 text-right">অবশিষ্ট (৳)</th>
+                        )}
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
-                      {sectorCombinedRows.map((r) => (
-                        <tr key={r.sector}>
-                          <td className="px-4 py-2.5 font-semibold text-slate-900">{r.sector}</td>
-                          <td className="px-4 py-2.5 text-center tabular-nums">
-                            {toBnDigits(r.count)} টি
-                          </td>
-                          <td className="px-4 py-2.5 text-right font-semibold text-emerald-700 tabular-nums">
-                            {formatTaka(r.income)}
-                          </td>
-                          <td className="px-4 py-2.5 text-right font-semibold text-rose-700 tabular-nums">
-                            {formatTaka(r.expense)}
-                          </td>
-                          <td className="px-4 py-2.5 text-right font-bold text-slate-900 tabular-nums">
-                            {formatTaka(r.income - r.expense)}
+                      {sectorCombinedRows.length === 0 ? (
+                        <tr>
+                          <td
+                            colSpan={effectiveConCat === 'both' ? 5 : 3}
+                            className="px-4 py-10 text-center text-sm text-slate-500"
+                          >
+                            এই ফিল্টারে কোনো নির্মাণ খাতের হিসাব পাওয়া যায়নি।
                           </td>
                         </tr>
-                      ))}
+                      ) : (
+                        sectorCombinedRows.map((r) => (
+                          <tr key={r.sector}>
+                            <td className="px-4 py-2.5 font-semibold text-slate-900">{r.sector}</td>
+                            <td className="px-4 py-2.5 text-center tabular-nums">
+                              {toBnDigits(r.count)} টি
+                            </td>
+                            {effectiveConCat !== 'expense' && (
+                              <td className="px-4 py-2.5 text-right font-semibold text-emerald-700 tabular-nums">
+                                {formatTaka(r.income)}
+                              </td>
+                            )}
+                            {effectiveConCat !== 'income' && (
+                              <td className="px-4 py-2.5 text-right font-semibold text-rose-700 tabular-nums">
+                                {formatTaka(r.expense)}
+                              </td>
+                            )}
+                            {effectiveConCat === 'both' && (
+                              <td className="px-4 py-2.5 text-right font-bold text-slate-900 tabular-nums">
+                                {formatTaka(r.income - r.expense)}
+                              </td>
+                            )}
+                          </tr>
+                        ))
+                      )}
                     </tbody>
+                    {sectorCombinedRows.length > 0 && (
+                      <tfoot>
+                        <tr className="border-t border-slate-200 bg-slate-50 font-bold">
+                          <td colSpan={2} className="px-4 py-3 text-right text-slate-700">
+                            {effectiveConCat === 'expense'
+                              ? 'সর্বমোট নির্মাণ ব্যয়'
+                              : effectiveConCat === 'income'
+                                ? 'সর্বমোট নির্মাণ আয়'
+                                : 'সর্বমোট'}
+                          </td>
+                          {effectiveConCat !== 'expense' && (
+                            <td className="px-4 py-3 text-right text-emerald-800 tabular-nums">
+                              {formatTaka(reportTotals.inc)}
+                            </td>
+                          )}
+                          {effectiveConCat !== 'income' && (
+                            <td className="px-4 py-3 text-right text-rose-800 tabular-nums">
+                              {formatTaka(reportTotals.exp)}
+                            </td>
+                          )}
+                          {effectiveConCat === 'both' && (
+                            <td className="px-4 py-3 text-right text-slate-950 tabular-nums">
+                              {formatTaka(reportTotals.bal)}
+                            </td>
+                          )}
+                        </tr>
+                      </tfoot>
+                    )}
                   </table>
                 ) : (
                   <table className="w-full text-sm">
                     <thead>
                       <tr className="border-b border-slate-200 bg-amber-50/70 text-xs font-semibold text-amber-950">
                         <th className="px-4 py-3 text-left">তারিখ</th>
-                        <th className="px-4 py-3 text-center">ধরন</th>
+                        {effectiveConCat === 'both' && (
+                          <th className="px-4 py-3 text-center">ধরন</th>
+                        )}
                         <th className="px-4 py-3 text-left">খাত</th>
-                        <th className="px-4 py-3 text-left">ব্যক্তি / ঠিকাদার</th>
+                        <th className="px-4 py-3 text-left">
+                          {effectiveConCat === 'income' ? 'দাতা / উৎস' : 'ব্যক্তি / ঠিকাদার'}
+                        </th>
                         <th className="px-4 py-3 text-left">বিবরণ</th>
-                        <th className="px-4 py-3 text-right">পরিমাণ (৳)</th>
+                        <th className="px-4 py-3 text-right">
+                          {effectiveConCat === 'expense'
+                            ? 'ব্যয় (৳)'
+                            : effectiveConCat === 'income'
+                              ? 'আয় (৳)'
+                              : 'পরিমাণ (৳)'}
+                        </th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
-                      {reportFiltered.map((r, i) => (
-                        <tr key={i}>
-                          <td className="px-4 py-2.5 text-slate-600 tabular-nums whitespace-nowrap">
-                            {formatDateBn(r.date)}
-                          </td>
+                      {reportFiltered.length === 0 ? (
+                        <tr>
                           <td
-                            className={`px-4 py-2.5 text-center font-bold text-xs ${
-                              r.type === 'income' ? 'text-emerald-700' : 'text-rose-700'
-                            }`}
+                            colSpan={effectiveConCat === 'both' ? 6 : 5}
+                            className="px-4 py-10 text-center text-sm text-slate-500"
                           >
-                            {r.type === 'income' ? 'আয়' : 'ব্যয়'}
-                          </td>
-                          <td className="px-4 py-2.5 font-semibold text-slate-900">{r.sector}</td>
-                          <td className="px-4 py-2.5 text-slate-700">{r.person}</td>
-                          <td className="px-4 py-2.5 text-slate-600">{r.note}</td>
-                          <td
-                            className={`px-4 py-2.5 text-right font-bold tabular-nums ${
-                              r.type === 'income' ? 'text-emerald-700' : 'text-rose-700'
-                            }`}
-                          >
-                            {formatTaka(r.amount)}
+                            {effectiveConCat === 'expense'
+                              ? 'এই ফিল্টারে কোনো নির্মাণ ব্যয়ের রেকর্ড পাওয়া যায়নি।'
+                              : effectiveConCat === 'income'
+                                ? 'এই ফিল্টারে কোনো নির্মাণ আয়ের রেকর্ড পাওয়া যায়নি।'
+                                : 'এই ফিল্টারে কোনো নির্মাণ হিসাব পাওয়া যায়নি।'}
                           </td>
                         </tr>
-                      ))}
+                      ) : (
+                        reportFiltered.map((r, i) => (
+                          <tr key={i}>
+                            <td className="px-4 py-2.5 text-slate-600 tabular-nums whitespace-nowrap">
+                              {formatDateBn(r.date)}
+                            </td>
+                            {effectiveConCat === 'both' && (
+                              <td
+                                className={`px-4 py-2.5 text-center font-bold text-xs ${
+                                  r.type === 'income' ? 'text-emerald-700' : 'text-rose-700'
+                                }`}
+                              >
+                                {r.type === 'income' ? 'আয়' : 'ব্যয়'}
+                              </td>
+                            )}
+                            <td className="px-4 py-2.5 font-semibold text-slate-900">{r.sector}</td>
+                            <td className="px-4 py-2.5 text-slate-700">{r.person}</td>
+                            <td className="px-4 py-2.5 text-slate-600">{r.note}</td>
+                            <td
+                              className={`px-4 py-2.5 text-right font-bold tabular-nums ${
+                                r.type === 'income' ? 'text-emerald-700' : 'text-rose-700'
+                              }`}
+                            >
+                              {formatTaka(r.amount)}
+                            </td>
+                          </tr>
+                        ))
+                      )}
                     </tbody>
+                    {(effectiveConCat === 'expense' || effectiveConCat === 'income') &&
+                      reportFiltered.length > 0 && (
+                        <tfoot>
+                          <tr className="border-t border-slate-200 bg-slate-50 font-bold">
+                            <td colSpan={4} className="px-4 py-3 text-right text-slate-700">
+                              {effectiveConCat === 'expense'
+                                ? 'সর্বমোট নির্মাণ ব্যয়'
+                                : 'সর্বমোট নির্মাণ আয়'}
+                            </td>
+                            <td
+                              className={`px-4 py-3 text-right tabular-nums ${
+                                effectiveConCat === 'expense' ? 'text-rose-700' : 'text-emerald-700'
+                              }`}
+                            >
+                              {formatTaka(
+                                effectiveConCat === 'expense' ? reportTotals.exp : reportTotals.inc,
+                              )}
+                            </td>
+                          </tr>
+                        </tfoot>
+                      )}
                   </table>
                 )}
               </div>
